@@ -52,6 +52,17 @@ assert_nonzero 'G09 installed targets do not retain source paths'
 run_command env HOME="$home" CODEX_HOME="$home/.codex" bash "$installer" all
 assert_success 'G09 all is idempotent for its own copy layout'
 
+for missing_asset in assets/render-planning-receipt.sh assets/validate-review-packet.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh; do
+  broken_bundle="$TEST_TMP/broken-$(printf '%s' "$missing_asset" | tr '/' '-')"
+  cp -R "$bundle" "$broken_bundle"
+  rm -f "$broken_bundle/$missing_asset"
+  broken_home="$TEST_TMP/broken-home-$(printf '%s' "$missing_asset" | tr '/' '-')"
+  run_command env HOME="$broken_home" CODEX_HOME="$broken_home/.codex" bash "$broken_bundle/install.sh" all
+  assert_nonzero "G09 installer rejects bundles missing $missing_asset"
+  assert_path_absent "$broken_home/.claude/skills/writing-goals" "G09 missing-asset rejection leaves Claude untouched ($missing_asset)"
+  assert_path_absent "$broken_home/.codex/skills/writing-goals" "G09 missing-asset rejection leaves Codex untouched ($missing_asset)"
+done
+
 # A rollback-injection flag must never become permission to replace an occupied
 # single-host target. These selections do not stage the other host at all.
 single_claude_home="$TEST_TMP/single-claude-collision"

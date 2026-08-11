@@ -65,7 +65,10 @@ assert_success 'G09_VERSION_STATUS: isolated refresh source has a shallow-safe d
 cp "$REPO_DIR/VERSION" "$refresh_source/VERSION"
 cp "$REPO_DIR/scripts/build-bundles.sh" "$refresh_source/scripts/build-bundles.sh"
 cp "$REPO_DIR/scripts/refresh-local.sh" "$refresh_source/scripts/refresh-local.sh"
-chmod +x "$refresh_source/scripts/build-bundles.sh" "$refresh_source/scripts/refresh-local.sh"
+cp "$REPO_DIR/scripts/render-planning-receipt.sh" "$refresh_source/scripts/render-planning-receipt.sh"
+cp "$REPO_DIR/scripts/validate-review-packet.sh" "$refresh_source/scripts/validate-review-packet.sh"
+chmod +x "$refresh_source/scripts/build-bundles.sh" "$refresh_source/scripts/refresh-local.sh" \
+  "$refresh_source/scripts/render-planning-receipt.sh" "$refresh_source/scripts/validate-review-packet.sh"
 refresh_suite_marker="$TEST_TMP/refresh-suite.marker"
 printf '%s\n' '#!/usr/bin/env bash' 'set -eu' '[ -n "${WG_REFRESH_SUITE_MARKER:-}" ]' 'if [ "${WG_REFRESH_EXPECT_EMPTY_TARGETS:-}" = 1 ]; then' '  [ ! -e "$HOME/.claude/skills/writing-goals" ]' '  [ ! -e "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals" ]' 'fi' ': > "$WG_REFRESH_SUITE_MARKER"' > "$refresh_source/tests/run.sh"
 chmod +x "$refresh_source/tests/run.sh"
@@ -78,7 +81,7 @@ run_command git init --bare --quiet "$refresh_remote"
 assert_success 'G09_VERSION_STATUS: local test remote is available'
 run_command git -C "$refresh_source" push --quiet "$refresh_remote" 'HEAD:refs/heads/main'
 assert_success 'G09_VERSION_STATUS: local test remote has the fixture predecessor'
-run_command git -C "$refresh_source" add VERSION scripts/build-bundles.sh scripts/refresh-local.sh tests/run.sh
+run_command git -C "$refresh_source" add VERSION scripts/build-bundles.sh scripts/refresh-local.sh scripts/render-planning-receipt.sh scripts/validate-review-packet.sh tests/run.sh
 assert_success 'G09_SAFE_REFRESH: clone stages its sequence-checking suite stub'
 run_command git -C "$refresh_source" -c user.name='writing-goals test' -c user.email='test@example.invalid' commit -qm 'test: add refresh suite stub'
 assert_success 'G09_SAFE_REFRESH: clone is clean before refresh'

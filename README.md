@@ -184,7 +184,7 @@ request.
 1. **Triage** whether a goal is useful and resolve its parent outcome from session context.
 2. **Investigate** repository guidance, implementation, tests, CI, and the working tree.
 3. **Plan and review** the outcome, scope, phases, evidence, risks, and delivery closure before
-   implementation.
+   implementation. For non-trivial plans, a separate read-only challenger must pass the exact revision before the human review packet is presented.
 4. **Implement and integrate** bounded slices only after the user approves the plan, unless a
    direct task has an explicit review waiver.
 5. **Verify and validate** the stated criteria and the underlying user need.

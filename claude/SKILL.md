@@ -20,6 +20,9 @@ references as the task requires; this adapter adds only Claude-native integratio
   permission modes do not turn a hook into containment. Stop and PreToolUse hooks are cooperative
   backstops, not a security boundary. Run unattended work in an OS-level sandbox (for example,
   a `sandbox-exec` profile where available) with only the intended writable source paths.
+- Before presenting a non-trivial plan, invoke the separate read-only challenger and validate its
+  exact-plan receipt with `assets/validate-review-packet.sh`; do not present a review packet while
+  the challenge is missing, stale, non-independent, or red.
 
 ## Current Claude platform facts
 

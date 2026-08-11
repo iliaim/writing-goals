@@ -33,6 +33,8 @@ assert_file_contains "$workflow" 'A human approves the frozen plan before' \
   'G03_APPROVAL_BARRIER: no maker dispatch or activation precedes plan approval'
 assert_file_contains "$workflow" 'user-visible review packet|review packet.*canonical plan' \
   'G03_PLAN_REVIEW_PACKET: full-tier planning presents phases and deliverables for user review'
+assert_file_contains "$workflow" 'validate-review-packet|challenge.*before.*render|challenge.*before.*present' \
+  'G03_PLAN_CHALLENGE_GATE: challenge passes before the review packet is presented'
 assert_file_contains "$workflow" 'approve, request revision, change scope, pause, or cancel' \
   'G03_PLAN_REVIEW_OUTCOMES: full-tier planning records the available user review outcomes'
 assert_file_contains "$template" 'Observable outcome|observable outcome' \
@@ -51,6 +53,8 @@ assert_file_contains "$template" 'Stop condition and checkpoints' \
   'G03_TEMPLATE_STOP_RULE: lightweight template persists stop and checkpoint rules'
 assert_file_contains "$template" 'Documentation impact' \
   'G03_TEMPLATE_DOCUMENTATION: lightweight template persists documentation impact'
+assert_file_contains "$template" 'Challenger|Challenge receipt' \
+  'G03_TEMPLATE_CHALLENGE: non-trivial contracts record the separate challenge evidence'
 
 while IFS= read -r artifact; do
   case "$artifact" in ''|'#'*) continue ;; esac

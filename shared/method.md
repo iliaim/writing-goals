@@ -87,7 +87,9 @@ It contains:
    focused documentation unless a human approves the exception;
 7. relevant inherited repository checks, selected from investigation rather than copied blindly;
 8. credible alternatives considered and why each was rejected; and
-9. the observed exit/result after work, or a concise reason it could not be run.
+9. the observed exit/result after work, or a concise reason it could not be run; and
+10. for non-trivial work, a fresh read-only challenge result recorded before freezing or presenting
+    the contract.
 
 Record decisions that materially affect behavior, interfaces, data, security, verification, or
 irreversible/external actions. Always consider alternatives, but never invent a quota of fake
@@ -130,14 +132,24 @@ the deliverable and gate for each applicable phase:
 5. **Delivery and closure** — final acceptance, authorized handoff or publication where relevant,
    residual risks or unmet requirements, and durable evidence of the result.
 
-Present this packet to the user and give them a clear opportunity to approve it, request a
-revision, change scope, pause, or cancel. Do not start implementation until the user has provided
-a review outcome, unless the task is a direct one-shot edit or the user has expressly waived plan
-review. A user review is ordinary conversational authorization for lightweight work; it does not
-replace the protected approval attestation required for a full plan. A phase can enable the next
-phase, but neither a completed slice nor a completed phase can complete the parent delivery
-objective. Do not create a new ADR or decision record as an implicit deliverable; preserve and use
-an existing one when appropriate, and return to the user when a new record needs approval.
+Before presenting this packet, obtain a fresh read-only challenge for the exact plan revision. For
+a full-plan packet, render and validate the closed challenge receipt with
+`assets/validate-review-packet.sh`; a missing, failed, stale, or non-independent receipt returns
+the plan to revision and blocks presentation. Then present the packet to the user and give them a
+clear opportunity to approve it, request a revision, change scope, pause, or cancel. Do not start
+implementation until the user has provided a review outcome, unless the task is a direct one-shot
+edit or the user has expressly waived plan review. A user review is ordinary conversational
+authorization for lightweight work; it does not replace the protected approval attestation required
+for a full plan. A phase can enable the next phase, but neither a completed slice nor a completed
+phase can complete the parent delivery objective. Do not create a new ADR or decision record as an
+implicit deliverable; preserve and use an existing one when appropriate, and return to the user
+when a new record needs approval.
+
+The receipt helper is a deterministic shape and freshness check, not an attestation service. The
+host must bind the challenger to an independently dispatched context and enforce the successful
+validator result before presentation if the workflow is meant to provide a hard barrier. If that
+host integration is unavailable, label the result as a cooperative challenge rather than silently
+overstating the assurance.
 
 ## 6. Author a full protected plan only when needed
 

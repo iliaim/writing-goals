@@ -59,10 +59,14 @@ then changes only maker-owned paths. A fresh verifier and reviewer rerun and ins
 Do not treat a maker’s prose as proof. A lightweight reviewer reruns the named command when the
 risk warrants it; the full tier always does. Stop and escalate on a blocked baseline, an unclear
 acceptance target, a required external action, a new ADR or dependency, or repeated no-progress.
-For a non-trivial contract, before freezing it perform a fresh-context challenge: reread the
-contract and its read-first sources, then check scope and constraints, cumulative acceptance,
-exact validation, documentation impact, stop rules, and assumptions. Record `Challenge result` in
-the contract as `pass` with the evidence reviewed, or as an unresolved issue with its evidence;
-do not freeze while a material gap remains. A second agent may perform this pass, but the result is
-evidence only and never lifecycle authority. An iteration cap may be enforced by the full-tier host;
-time and cost are estimates unless the host measures them.
+For a non-trivial contract, before freezing or presenting it perform a fresh-context challenge:
+the challenger must reread the contract and its read-first sources, then check scope and
+constraints, cumulative acceptance, exact validation, documentation impact, stop rules, and
+assumptions. Use a separate read-only agent for this pass; a same-model fresh context is a fallback
+only when the task is low risk, and must be labelled as correlated evidence. Record `Challenge
+result` in the contract as `pass` with the evidence reviewed, or as an unresolved issue with its
+evidence; do not freeze or present while a material gap remains. For a full-plan review packet,
+the exact-plan challenge receipt must pass `assets/validate-review-packet.sh` before the packet is
+shown to the human. A challenge result is evidence only and never lifecycle authority. An
+iteration cap may be enforced by the full-tier host; time and cost are estimates unless the host
+measures them.

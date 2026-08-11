@@ -29,7 +29,7 @@ assert_file_contains "$second/MANIFEST.sha256" '^[0-9a-f]{64}  ' 'second bundle 
 run_command diff -ru "$first" "$second"
 assert_success 'G09 independently built bundles are byte-for-byte deterministic'
 
-for required in claude/SKILL.md codex/SKILL.md shared/method.md shared/release-info.env assets/gate.codex.sh install.sh MANIFEST.sha256; do
+for required in claude/SKILL.md codex/SKILL.md shared/method.md shared/release-info.env assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh install.sh MANIFEST.sha256; do
   TEST_COUNT=$((TEST_COUNT + 1))
   if [ -f "$first/$required" ]; then
     pass "bundle includes $required"

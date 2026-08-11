@@ -189,6 +189,7 @@ assert_file_contains "$readme" '\.codex/hooks\.json' 'README shows Codex hook re
 assert_file_contains "$readme" 'bash tests/run.sh' 'README names the contract test command'
 assert_file_contains "$readme" 'foreground continuation supervisor' 'README documents the bounded Codex continuation controller'
 assert_file_contains "$readme" 'reviewable end-to-end delivery plan' 'README explains the review gate before implementation'
+assert_file_contains "$readme" 'separate read-only challenger.*exact.*revision|challenger.*pass.*exact.*revision' 'README documents the pre-review challenge gate'
 assert_file_contains "$readme" 'Deliver and close' 'README includes delivery closure in the public workflow'
 
 assert_file_contains "$REPO_DIR/docs/quickstart.md" '## Install|## Choose' 'quick start documents installation'

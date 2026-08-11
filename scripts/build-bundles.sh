@@ -39,6 +39,12 @@ trap cleanup EXIT HUP INT TERM
 for entry in claude codex shared assets; do
   cp -RL "$source_root/$entry" "$stage/$entry"
 done
+# These source-side renderers are installed as host-native assets because the
+# review gate must be callable from the installed skill, not only this checkout.
+for tool in render-planning-receipt.sh validate-review-packet.sh; do
+  cp -p "$source_root/scripts/$tool" "$stage/assets/$tool"
+  cp -p "$source_root/scripts/$tool" "$stage/codex/assets/$tool"
+done
 cp -p "$source_root/install.sh" "$stage/install.sh"
 printf 'format=1\nversion=%s\nrevision=%s\n' "$version" "$revision" > "$stage/shared/release-info.env"
 printf 'format=1\nversion=%s\nrevision=%s\n' "$version" "$revision" > "$stage/codex/shared/release-info.env"
@@ -48,6 +54,7 @@ printf 'format=1\nversion=%s\nrevision=%s\n' "$version" "$revision" > "$stage/co
 find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
 find "$stage/assets" -type f -name '*.sh' -exec chmod 755 {} +
+find "$stage/codex/assets" -type f -name '*.sh' -exec chmod 755 {} +
 chmod 755 "$stage/install.sh"
 
 if find "$stage" -type l -print -quit | grep -q .; then

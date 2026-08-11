@@ -22,9 +22,15 @@ done
 
 contains() { grep -Eq -- "$1" "$plan"; }
 contains 'TODO|TBD|<[^>]+>' && fail 'placeholders are not permitted'
-grep -Eq '"schema"[[:space:]]*:[[:space:]]*"writing-goals-plan-manifest/v1"' "$manifest" || fail 'invalid manifest schema'
-manifest_digest=$(sed -nE 's/.*"plan_digest"[[:space:]]*:[[:space:]]*"sha256:([0-9a-f]{64})".*/\1/p' "$manifest" | head -n 1)
-[ -n "$manifest_digest" ] || fail 'missing manifest digest'
+manifest_key_count=$(grep -o '"plan_digest"' "$manifest" | wc -l | tr -d '[:space:]')
+[ "$manifest_key_count" = 1 ] || fail 'manifest must contain exactly one plan_digest'
+manifest_digest=$(jq -er '
+  if type != "object" or .schema != "writing-goals-plan-manifest/v1" then error("invalid schema")
+  elif (.plan_digest | type) != "string" then error("missing digest")
+  elif (.plan_digest | test("^sha256:[0-9a-f]{64}$") | not) then error("invalid digest")
+  else .plan_digest[7:]
+  end
+' "$manifest" 2>/dev/null) || fail 'invalid manifest schema or digest'
 if command -v shasum >/dev/null 2>&1; then
   plan_digest=$(shasum -a 256 "$plan" | awk '{print $1}')
 else

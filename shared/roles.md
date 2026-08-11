@@ -15,11 +15,13 @@ unless an OS sandbox enforces them. They are static definitions and therefore pr
 proof of host prose compliance. same-model review is correlated evidence, so important conclusions
 need independent verification and deterministic checks.
 
-The planner and challenger jointly perform one preapproval DAG review before approval. Discovery
-considers and records credible alternatives with rejected reasons; it never invents a fixed number
-of options. The oracle-author owns and freezes protected tests before activation. The maker owns
-only `maker_write_paths` in a bounded worktree; the verifier and reviewer are fresh and read-only;
-the publisher has no maker authority.
+The planner and challenger jointly perform one preapproval DAG review before approval. The
+challenger is a separate read-only agent for non-trivial plans and emits a pass/fail receipt bound
+to the exact plan revision; no review packet is presented while that receipt is missing, stale, or
+red. Discovery considers and records credible alternatives with rejected reasons; it never invents
+a fixed number of options. The oracle-author owns and freezes protected tests before activation.
+The maker owns only `maker_write_paths` in a bounded worktree; the verifier and reviewer are fresh
+and read-only; the publisher has no maker authority.
 
 Before activation, record exactly one classification: `standalone_slice` or `parent_objective`.
 `parent_objective` requires the approved objective, selected frozen plan, complete approved DAG, and

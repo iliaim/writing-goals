@@ -37,6 +37,8 @@ assert_file_contains "$roles_doc" 'same.model.*correlat|correlat.*same.model' \
   'G03_SAME_MODEL_CORRELATION: same-model review is explicitly correlated evidence'
 assert_file_contains "$roles_doc" 'static definitions.*proxy|proxy.*static definitions' \
   'G03_STATIC_PROXY_LIMIT: static host definitions are proxy evidence, not prose-compliance proof'
+assert_file_contains "$roles_doc" 'separate read-only agent.*pass/fail receipt|pass/fail receipt.*exact plan' \
+  'G03_CHALLENGER_RECEIPT: non-trivial plans require a separate challenger receipt'
 
 while IFS=$'\t' read -r role assertion_id contract_pattern; do
   case "$role" in ''|'#'*) continue ;; esac

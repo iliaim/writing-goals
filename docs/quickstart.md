@@ -65,7 +65,9 @@ and pass signal, and escalate if the same check fails twice without progress.
 ```
 
 Review the resulting contract before execution. Product scope, irreversible choices, and absolute
-targets must come from you; repository paths and commands should come from investigation.
+targets must come from you; repository paths and commands should come from investigation. For any
+non-trivial coordinated plan, the challenger must review the exact revision before the review
+packet is shown to you; a failed or stale challenge returns the plan for revision.
 
 ## Check the result
 
@@ -84,6 +86,10 @@ A well-formed contract names:
 11. checkpoint evidence for coordinated or multi-turn work.
 
 If any of these are missing, revise the contract before running it.
+
+For a full-plan review packet, use the installed `assets/render-planning-receipt.sh` to record the
+separate challenger result, then run `assets/validate-review-packet.sh`. Do not present the packet
+until that command exits 0 and reports the exact plan digest.
 
 ## Add full-tier verification
 

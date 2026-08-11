@@ -32,6 +32,8 @@ assert_file_contains "$codex_hooks" 'deny-list\.sh' 'G08_NATIVE_ADAPTERS: Codex 
 
 assert_file_contains "$claude_skill" 'sandbox-exec|OS-level sandbox' 'G08_PROXY_LABELS: Claude requires an OS sandbox'
 assert_file_contains "$codex_skill" 'sandbox-exec|OS-level sandbox' 'G08_PROXY_LABELS: Codex requires an OS sandbox'
+assert_file_contains "$claude_skill" 'separate read-only challenger|validate-review-packet' 'G08_CHALLENGE_GATE: Claude requires challenge before plan presentation'
+assert_file_contains "$codex_skill" 'separate read-only challenger|validate-review-packet' 'G08_CHALLENGE_GATE: Codex requires challenge before plan presentation'
 assert_file_contains "$claude_skill" 'not a security boundary|not.*containment' 'G08_PROXY_LABELS: Claude labels hooks as a proxy'
 assert_file_contains "$codex_skill" 'not a security boundary|not.*containment' 'G08_PROXY_LABELS: Codex labels hooks as a proxy'
 assert_file_contains "$claude_skill" 'one `/goal` condition|one /goal condition' 'G08_NATIVE_GOAL_CONTRACT: Claude binds one native goal to the complete run'

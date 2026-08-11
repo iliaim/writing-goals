@@ -12,12 +12,22 @@ smallest plan that can produce an observable outcome. A human approves the froze
 activation. The host records that approval as a protected attestation bound to the exact objective
 and plan digests.
 
-Before approval, render a user-visible review packet from the canonical plan. It shows the parent
-delivery objective, scope and non-goals, final acceptance, phase deliverables and dependencies,
-verification/validation evidence, risks, and the proposed delivery or closure result. The user may
+Before approval, run the independent challenger against the exact plan revision, validate its
+receipt with `assets/validate-review-packet.sh`, and only then render a user-visible review packet
+from the canonical plan. The packet shows the parent delivery objective, scope and non-goals, final
+acceptance, phase deliverables and dependencies, verification/validation evidence, risks, the
+challenge result, and the proposed delivery or closure result. A missing, failed, stale, or
+non-independent challenge returns the plan to revision and blocks presentation. The user may
 approve, request revision, change scope, pause, or cancel. A revision that changes the frozen
 objective or plan requires a new approval attestation; the review packet is derived from the plan
 and never becomes additional lifecycle authority.
+
+The renderer and validator are closed derived-envelope tools: they prove the exact plan digest and
+receipt shape, but a self-supplied `review_mode` or `reviewer_id` is not cryptographic proof of
+independent authorship. A host that promises an enforced gate must own the challenger
+dispatch identity/provenance and invoke the validator on the presentation path. Where the host
+exposes no such integration, treat this as a cooperative process check and disclose that
+limitation with the packet rather than claiming an enforced trust boundary.
 
 Before activation, the oracle author defines and freezes the oracle-owned verification surface.
 The host records a protected preflight baseline proving it was green and frozen before maker work.

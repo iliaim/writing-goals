@@ -37,7 +37,13 @@ unusually constrained problem may record none with a top-level `no_credible_alte
 
 The DAG has unique node ids, refers only to known dependencies, and is acyclic. The workflow is
 `discover, author, lint, challenge, freeze`: lint completes before challenge and freeze. A
-navigation index links to the canonical plan but does not duplicate this policy.
+navigation index links to the canonical plan but does not duplicate this policy. The challenger
+receipt must identify an independent read-only agent, pass, and bind the exact plan manifest digest;
+`assets/validate-review-packet.sh` is the pre-human presentation gate.
+
+The receipt fields are not trusted provenance by themselves. The host owns independent dispatch
+identity and must enforce the validator on the presentation path for this to be a hard gate; absent
+that integration, the receipt is evidence of a cooperative process step only.
 
 ## Approval and activation
 
@@ -53,9 +59,10 @@ record bindings; it does not select work or create a scheduler.
 ## Authority and derived records
 
 Planner, challenger, and reviewer read the canonical plan and this recipe rather than copying
-policy into prompts. A role capsule and planning receipt are rendered on demand from a plan
-manifest and explicit inputs; they are derived, ephemeral outputs, not plan, dispatch, selection,
-or approval state.
+policy into prompts. A role capsule, planning receipt, and review-packet gate are rendered on demand
+from a plan manifest and explicit inputs; they are derived, ephemeral outputs, not plan, dispatch,
+selection, or approval state. The review-packet gate must pass before the derived packet is shown to
+the human.
 
 An activatable successor revision is a complete, self-contained canonical plan: it binds every
 retained goal and the complete frozen execution order through its own manifest. A narrow correction
