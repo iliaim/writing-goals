@@ -49,8 +49,8 @@ assert_file_contains "$template" 'Read first / sources of truth' \
   'G03_TEMPLATE_READ_FIRST: lightweight template persists read-first sources'
 assert_file_contains "$template" 'Non-goals / constraints' \
   'G03_TEMPLATE_CONSTRAINTS: lightweight template persists non-goals and constraints'
-assert_file_contains "$template" 'Stop condition and checkpoints' \
-  'G03_TEMPLATE_STOP_RULE: lightweight template persists stop and checkpoint rules'
+assert_file_contains "$template" 'Blocked stop condition|## Checkpoints' \
+  'G03_TEMPLATE_STOP_RULE: lightweight template persists a distinct blocked stop and checkpoints'
 assert_file_contains "$template" 'Documentation impact' \
   'G03_TEMPLATE_DOCUMENTATION: lightweight template persists documentation impact'
 assert_file_contains "$template" 'Challenger|Challenge receipt' \

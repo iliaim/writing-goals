@@ -14,29 +14,44 @@ see what was intended, but it never drives lifecycle state or authorizes activat
 
 A lightweight contract requires:
 
-1. **Outcome and scope** — one vertical result, exact sources to read first, paths that may
-   change, paths protected from change, and explicit non-goals or constraints.
-2. **Delivery plan and user review** — for coordinated multi-step work, one parent delivery
+1. **Six independent goal-quality sections** — `Outcome`, `Verification surface`, `Constraints`,
+   `Boundaries`, `Iteration policy`, and `Blocked stop condition`. Each section has its own
+   material **Given**, completed **When**, and independently observable **Then**; do not combine
+   a preservation requirement with proof, a boundary with scope, or a blocked stop with success.
+   For every section, separately record a representative positive scenario, a negative/rejected
+   scenario, and a material edge case. `Not applicable` needs an evidence-based reason; it cannot
+   be a shortcut around scenario analysis.
+2. **Outcome and scope** — one vertical result and exact sources to read first.
+3. **Verification surface** — an exact test, benchmark, report, artifact, command output, or
+   source material with a concrete pass signal that proves the named outcome.
+4. **Constraints and boundaries** — explicit preservation requirements, writable and protected
+   paths, and the allowed files, tools, data, repositories, and external resources. Repository-local
+   resources are the default; record approval before widening that boundary.
+5. **Iteration and blocking** — retain the hypothesis/action and evidence after each attempt,
+   select the next lowest-risk, highest-evidence action, and stop without success when no defensible
+   path remains. A blocked handoff names attempted paths, evidence, the blocker, and what unlocks it.
+6. **Delivery plan and user review** — for coordinated multi-step work, one parent delivery
    objective; the applicable context, review, implementation, verification/validation, and
    delivery/closure phases; their deliverables and gates; and the user's approval, revision, or
    recorded review waiver before implementation. This is intent evidence, not lifecycle state.
-3. **Acceptance criteria** — identify material starting conditions as **Given**, the completed
+7. **Acceptance criteria** — identify material starting conditions as **Given**, the completed
    action as **When**, and each independently observable, cumulative success condition as
-   **Then**. Every criterion is mandatory; use a concrete expected output, access decision, file,
+   **Then**. Every success criterion is mandatory; the Blocked stop condition instead governs a
+   mutually exclusive non-success handoff. Use a concrete expected output, access decision, file,
    response, or other observable result rather than “works correctly.”
-4. **Verification** — one exact, copy-pasteable acceptance command with a concrete pass signal,
+8. **Verification** — one exact, copy-pasteable acceptance command with a concrete pass signal,
    plus a specific manual observation where automation cannot establish a criterion; relevant
    repository regression checks are listed separately.
-5. **Stop condition and checkpoints** — the cumulative success stop, human-needed stop, and
+9. **Stop condition and checkpoints** — the cumulative success stop, human-needed stop, and
    no-progress rule; for coordinated or multi-turn work, concise checkpoint evidence and the next
    gate.
-6. **Documentation impact** — exact focused documentation updates for user-visible behavior,
+10. **Documentation impact** — exact focused documentation updates for user-visible behavior,
    configuration, interfaces, or operations, or `not applicable` with a reason.
-7. **Investigation record** — the selected baseline status, or why a safe baseline run was not
+11. **Investigation record** — the selected baseline status, or why a safe baseline run was not
    practical.
-8. **Alternatives considered** — record credible approaches and why each was rejected. Do not add
+12. **Alternatives considered** — record credible approaches and why each was rejected. Do not add
    invented alternatives just to fill a number.
-9. **Observed result and closure** — record the executed command, exit status, concise result,
+13. **Observed result and closure** — record the executed command, exit status, concise result,
    delivery or handoff evidence where applicable, and any residual risk or unmet requirement. Link or
    retain full output for failures and whenever it is useful for diagnosis.
 
@@ -44,6 +59,14 @@ The maker must not edit, skip, xfail, delete, weaken, or narrow the verification
 green. Do not refactor unrelated code or add dependencies unless the approved scope and acceptance
 criteria require it. A build, typecheck, or lint is a proxy unless it exercises the requested
 behavior; label it honestly.
+
+Before setting a native goal, restate the proposed outcome, proof, constraints, and boundaries in
+plain English and seek approval only when a material point remains ambiguous. If the user's intent
+is clear from the request and investigated context, do not ask again; set the concrete contract.
+For `research_design`, add a claim-evidence ledger with a source, support status (`confirmed`,
+`approximate`, `support-only`, or `blocked`), and remaining uncertainty for each claim. If an
+enforceable host budget ends the run, report it as incomplete with progress, evidence, blocker, and
+next useful step—not as completion.
 
 ## Full protected plan — exceptional path
 

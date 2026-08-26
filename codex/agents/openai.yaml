@@ -14,4 +14,4 @@
 interface:
   display_name: "Writing Goals"
   short_description: "Author bounded goal contracts with reproducible acceptance checks."
-  default_prompt: "Use writing-goals to resolve the end-to-end delivery outcome from context, record read-first sources and explicit non-goals, present a reviewable staged plan before implementation, and record cumulative Given/When/Then acceptance criteria, documentation impact, exact verification, checkpoints, and proportional escalation."
+  default_prompt: "Use writing-goals to resolve the end-to-end delivery outcome from context and present a reviewable staged plan before implementation. If material intent is ambiguous, confirm the proposed understanding in plain English before setting the goal; if it is clear, do not ask again. Record read-first sources, non-goals, documentation impact, exact verification, checkpoints, and six separate Given/When/Then sections for outcome, verification surface, constraints, boundaries, iteration policy, and blocked stop condition. Give every section distinct positive, negative, and edge scenarios; `not applicable` needs an evidence-based reason. Follow with proportional escalation."

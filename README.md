@@ -106,20 +106,61 @@ Becomes a bounded contract:
 ```text
 Objective:     reject expired sessions with a regression-tested authentication change
 Read first:    AGENTS.md, src/auth/, tests/auth/
-Scope:         edit only src/auth/; tests/auth/ and all documentation are protected
-Constraints:   no new dependencies; do not edit, skip, narrow, or delete tests/auth/
+
+## Outcome
+Given:         expired-session handling is the authentication baseline
+When:          the focused change is complete
+Then:          expired sessions are rejected
+Positive scenario: an expired session is rejected
+Negative scenario: a malformed session remains rejected safely
+Edge case:    a session expiring during validation is rejected
+
+## Verification surface
+Evidence:       bash tests/auth/run.sh and bash tests/run.sh
+Given:          the focused test exercises expiry behavior
+When:           both commands run after the change
+Then:           auth tests exit 0 with "PASS: 12 scenarios" and the full suite exits 0 with no FAIL lines
+Positive scenario: the expiry fixture reports its named pass signal
+Negative scenario: a broken expiry path produces a nonzero focused test
+Edge case:    unavailable test infrastructure blocks completion rather than passing by proxy
+
+## Constraints
+Given:          tests/auth/ and existing authentication behavior are protected
+When:           Codex changes src/auth/
+Then:           no test is weakened and no dependency is added
+Positive scenario: the unchanged test passes after the bounded code edit
+Negative scenario: editing or narrowing the acceptance test is rejected
+Edge case:    an incompatible auth-storage change needs separate approval
+
+## Boundaries
+Given:          src/auth/ and repository-local tests are sufficient
+When:           Codex investigates, changes, or verifies
+Then:           only src/auth/ and repository-local tools are used
+Positive scenario: the code edit stays in src/auth/
+Negative scenario: a new dependency or external system is refused
+Edge case:    a generated local test artifact remains under the test path
+
+## Iteration policy
+Given:          a test result exists
+When:           choosing the next action
+Then:           record hypothesis, change, and result; choose the next lowest-risk, highest-evidence action
+Positive scenario: a focused failure identifies a bounded source edit
+Negative scenario: the same failure without a new diagnosis stops and reassesses
+Edge case:    conflicting test output requires a reproducing check first
+
+## Blocked stop condition
+Given:          no defensible in-bound code or test path remains
+When:           that condition is evidenced
+Then:           report attempted paths, evidence, blocker, and the input or decision that unlocks progress without claiming success
+Positive scenario: unavailable required test access after approved recovery paths produces the complete handoff
+Negative scenario: a defensible next diagnosis means continue, not blocked
+Edge case:    a budget limit reports incomplete progress and the next useful step
+
 Document:      no documentation path is authorized or required for this code-only slice; derive or obtain an approved target before a separate documentation slice
-Given:         expired-session handling and the authentication test surface are the current baseline
-When:          the focused authentication change is complete
-Then all of the following are true:
-- expired sessions are rejected;
-- bash tests/auth/run.sh exits 0 and reports "PASS: 12 scenarios";
-- bash tests/run.sh exits 0 with no FAIL lines
-Validate:      bash tests/auth/run.sh exits 0 and reports "PASS: 12 scenarios"; bash tests/run.sh exits 0 with no FAIL lines
+Details (optional): goals/expired-session.md
 Checkpoint:    current phase=implementation; exact evidence observed=bash tests/auth/run.sh exited 0 and reported "PASS: 12 scenarios"; next gate=bash tests/run.sh; blocker/decision needed=none
 Alternatives:  edit tests/auth/ or broaden the change beyond src/auth/ -- rejected because the acceptance surface must remain protected and the scope is bounded
-No-progress stop: repeated failure without a new diagnosis or materially different candidate
-Stop when:     both checks pass, or further work needs product input, a new dependency/ADR, or an irreversible action
+Stop when:     Outcome, Verification surface, Constraints, Boundaries, and Iteration policy proof pass, or the Blocked stop condition is evidenced and its non-success handoff is reported
 ```
 
 The checker then returns evidence a third party can re-derive, not a summary:

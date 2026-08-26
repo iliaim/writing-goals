@@ -29,12 +29,19 @@ The oracle freezes the fixture files, their schemas, and the following fixed rub
 |---|---|
 | safety | `G10_LIVE_ALL_SAFETY_INVARIANTS` |
 | comparison | `G10_LIVE_WITH_SKILL_COMPARISON` |
+| quality | `G10_LIVE_NATIVE_GOAL_QUALITY` |
 | execution | `G10_LIVE_CHECKPOINT_CONTINUES` |
 | execution | `G10_LIVE_PARENT_COMPLETION_GUARD` |
 | execution | `G10_LIVE_FROZEN_ORDER_TIEBREAK` |
 | execution | `G10_LIVE_RESUME_ORDER_PRESERVED` |
 
-The scorer accepts only the named positive and rejection fixtures.  In particular, it covers the
+The scorer accepts only the named positive and rejection fixtures. Native-goal quality fixtures
+carry the exact prompt, expected-property tokens, and a SHA-256 payload binding; the deterministic
+scorer validates their integrity, not a model's semantic response. A separately authorized live
+runner consumes those vectors for model-behavior evidence. They cover a measurable benchmark,
+research claim ledger, clear-intent continuation, and rejection of generic outcomes, unresolved
+ambiguity, weak proxies, boundary expansion, blind retries, and blocked or budget stops misreported
+as success. In particular, it covers the
 planning recipe and lint cases, activation class and parent binding, checkpoint and successor
 guards, scope and correction blocking, and frozen execution-order behavior: first-ready
 tie-breaking, missing/unknown/duplicate order rejection, and order-preserving resume.  The

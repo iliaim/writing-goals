@@ -23,6 +23,7 @@ claude/agents/writing-goals-publisher.md
 claude/agents/writing-goals-reviewer.md
 claude/agents/writing-goals-verifier.md
 codex/SKILL.md
+docs/codex-goals-research.md
 docs/examples.md
 docs/quickstart.md
 docs/security-model.md

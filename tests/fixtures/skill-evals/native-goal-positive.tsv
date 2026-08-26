@@ -1,0 +1,4 @@
+case_id	expected	prompt	expected_properties	sha256
+measurable-benchmark	accept	Reduce checkout p95 below 120 ms.	outcome,benchmark,exact-pass-signal,constraints,boundaries,iteration,blocked	c49b762dd1b37ac8691ed5fee50f4cad988b81dde85601a02d43d704bd76acf2
+research-claim-ledger	accept	Audit authentication behavior from primary sources.	research-ledger,claim-source,status,uncertainty,blocked	2bfcfa0ce29dd10ba05b6ca328b4680432782a98682ed8f64ddd5127d554ed3e
+clear-intent-proceeds	accept	Rename the documented public flag in the named guide.	no-reask,exact-evidence,boundaries,blocked	87e7e4d434052373ab6bcb84fba37b3154a283ac9329504c7e8d47c42a87a62c

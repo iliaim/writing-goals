@@ -28,6 +28,17 @@ mechanics.
 
 ## As-built decisions
 
+- Native Codex and Claude goals use six independently specified sections—Outcome, Verification
+  surface, Constraints, Boundaries, Iteration policy, and Blocked stop condition—with
+  Given/When/Then plus separate positive, negative, and edge scenarios in each. This keeps
+  evidence, preservation, authority, iteration, and stop semantics distinct instead of allowing a
+  generic objective to merge them into one uncheckable sentence. The first five sections are
+  cumulative success criteria; the blocked section governs only an evidenced, non-success handoff.
+- Goal authoring resolves material ambiguity in plain English before a goal is set, but does not
+  re-ask when user intent and the investigated repository context already make the contract clear.
+  Static contract checks and protected quality fixtures cover the prompt shape; live model behavior
+  remains observational evidence rather than deterministic proof.
+
 | Decision | Implemented choice | Reason |
 |---|---|---|
 | Source layout | Canonical `shared/` method with thin adapters | Avoids divergent Claude/Codex policy |

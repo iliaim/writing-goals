@@ -40,24 +40,82 @@ assert_file_contains "$claude_skill" 'one `/goal` condition|one /goal condition'
 assert_file_contains "$claude_skill" '4,000-character limit|4,000 character limit' 'G08_NATIVE_GOAL_CONTRACT: Claude keeps native goals within the platform limit'
 assert_file_contains "$claude_skill" 'Given:' 'G08_NATIVE_GOAL_CONTRACT: Claude requires material starting conditions'
 assert_file_contains "$claude_skill" 'When:' 'G08_NATIVE_GOAL_CONTRACT: Claude requires the completed action or state transition'
-assert_file_contains "$claude_skill" 'Then all of the following are true' 'G08_NATIVE_GOAL_CONTRACT: Claude requires cumulative success criteria'
+assert_file_contains "$claude_skill" 'cumulative and parent-level' 'G08_NATIVE_GOAL_CONTRACT: Claude requires cumulative success criteria'
 assert_file_contains "$claude_skill" 'Details \(optional\)' 'G08_NATIVE_GOAL_CONTRACT: Claude allows one navigation-only contract or plan pointer'
-assert_file_contains "$claude_skill" 'Details.*navigation only|navigation only.*Details' 'G08_NATIVE_GOAL_CONTRACT: Claude does not let a file pointer replace completion criteria'
+assert_file_contains "$claude_skill" 'Details.*cannot replace.*criterion|cannot replace.*criterion.*Details' 'G08_NATIVE_GOAL_CONTRACT: Claude does not let a file pointer replace completion criteria'
 assert_file_contains "$claude_skill" 'frozen `objective_acceptance`' 'G08_NATIVE_GOAL_CONTRACT: Claude derives large-goal criteria from frozen parent acceptance'
 assert_file_contains "$claude_skill" 'exact command, exit status|exact command.*exit status' 'G08_NATIVE_GOAL_CONTRACT: Claude requires surfaced command evidence'
 assert_file_contains "$claude_skill" 'independent execution evidence' 'G08_NATIVE_GOAL_CONTRACT: Claude does not mistake conversation evaluation for independent verification'
+for section in Outcome 'Verification surface' Constraints Boundaries 'Iteration policy' 'Blocked stop condition'; do
+  assert_file_contains "$claude_skill" "## $section" "G08_NATIVE_GOAL_CONTRACT: Claude keeps $section as a separate goal section"
+  section_body="$(awk -v section="$section" '
+    $0 == "## " section { found=1; next }
+    found && /^## / { exit }
+    found { print }
+  ' "$claude_skill")"
+  assert_contains "$section_body" '^Given:' "G08_NATIVE_GOAL_CONTRACT: Claude gives $section an independent Given criterion"
+  assert_contains "$section_body" '^When:' "G08_NATIVE_GOAL_CONTRACT: Claude gives $section an independent When criterion"
+  assert_contains "$section_body" '^Then:' "G08_NATIVE_GOAL_CONTRACT: Claude gives $section an independent Then criterion"
+  assert_contains "$section_body" '^Positive scenario:' "G08_NATIVE_GOAL_CONTRACT: Claude gives $section a positive scenario"
+  assert_contains "$section_body" '^Negative scenario:' "G08_NATIVE_GOAL_CONTRACT: Claude gives $section a negative scenario"
+  assert_contains "$section_body" '^Edge case:' "G08_NATIVE_GOAL_CONTRACT: Claude gives $section an edge case"
+done
+claude_goal_template_chars="$(awk '
+  $0 == "## Native Claude goal" { in_section=1; next }
+  in_section && !opened && /^## / { exit }
+  in_section && !opened && /^```text$/ { opened=1; next }
+  in_section && opened && /^```$/ { exit }
+  in_section && opened { print }
+' "$claude_skill" | wc -m | tr -d ' ')"
+TEST_COUNT=$((TEST_COUNT + 1))
+if [ "$claude_goal_template_chars" -le 3400 ]; then
+  pass 'G08_NATIVE_GOAL_CONTRACT: Claude compact scaffold leaves room under the 4,000-character limit'
+else
+  fail 'G08_NATIVE_GOAL_CONTRACT: Claude compact scaffold exceeds the 3,400-character safety ceiling'
+fi
+assert_file_contains "$claude_skill" 'plain English.*approval|approval.*plain English' 'G08_NATIVE_GOAL_CONTRACT: Claude confirms material ambiguity before setting the goal'
+assert_file_contains "$claude_skill" 'clear.*do not.*ask again|do not.*ask again.*clear' 'G08_NATIVE_GOAL_CONTRACT: Claude does not re-confirm clear intent'
+assert_file_contains "$claude_skill" 'next.*lowest-risk.*highest-evidence|lowest-risk.*highest-evidence.*next' 'G08_NATIVE_GOAL_CONTRACT: Claude chooses the next iteration from evidence'
+assert_file_contains "$claude_skill" 'attempted paths.*evidence.*blocker.*unlock|blocker.*unlock.*attempted paths' 'G08_NATIVE_GOAL_CONTRACT: Claude reports a complete blocked-stop handoff'
+assert_file_contains "$claude_skill" 'budget.*not.*success|not.*success.*budget' 'G08_NATIVE_GOAL_CONTRACT: Claude treats an enforced budget stop as incomplete'
 assert_file_contains "$codex_skill" 'one native Codex goal|one native goal' 'G08_NATIVE_GOAL_BINDS_PARENT: Codex documents exactly one native goal'
 assert_file_contains "$codex_skill" 'complete objective/run|complete objective and run' 'G08_NATIVE_GOAL_BINDS_PARENT: the native goal binds the parent'
 assert_file_contains "$codex_skill" 'native `objective` field|native objective field' 'G08_NATIVE_GOAL_CONTRACT: Codex gives the native objective field a defined contract'
 assert_file_contains "$codex_skill" 'Given:' 'G08_NATIVE_GOAL_CONTRACT: Codex requires material starting conditions'
 assert_file_contains "$codex_skill" 'When:' 'G08_NATIVE_GOAL_CONTRACT: Codex requires the completed action or state transition'
-assert_file_contains "$codex_skill" 'Then all of the following are true' 'G08_NATIVE_GOAL_CONTRACT: Codex requires cumulative success criteria'
+assert_file_contains "$codex_skill" 'cumulative and parent-level' 'G08_NATIVE_GOAL_CONTRACT: Codex requires cumulative section-level success criteria'
 assert_file_contains "$codex_skill" 'Details \(optional\)' 'G08_NATIVE_GOAL_CONTRACT: Codex allows one navigation-only contract or plan pointer'
 assert_file_contains "$codex_skill" 'Details.*navigation only|navigation only.*Details' 'G08_NATIVE_GOAL_CONTRACT: Codex does not let a file pointer replace completion criteria'
 assert_file_contains "$codex_skill" 'frozen `objective_acceptance`' 'G08_NATIVE_GOAL_CONTRACT: Codex derives large-goal criteria from frozen parent acceptance'
-assert_file_contains "$codex_skill" 'Native completion requires evidence for all' 'G08_NATIVE_GOAL_CONTRACT: native completion requires evidence for every criterion'
+assert_file_contains "$codex_skill" 'all success criteria' 'G08_NATIVE_GOAL_CONTRACT: native completion requires evidence for every success criterion'
+assert_file_contains "$codex_skill" 'Blocked stop condition.*never contributes|never contributes.*Blocked stop condition' 'G08_NATIVE_GOAL_CONTRACT: Codex keeps the blocked handoff out of native completion'
 assert_file_contains "$codex_skill" 'Automated proof:.*exact command.*exits 0|exact command.*exits 0' 'G08_NATIVE_GOAL_CONTRACT: Codex requires exact automated evidence'
 assert_file_contains "$codex_skill" 'Manual proof:.*specific expected observation|specific expected observation.*manual' 'G08_NATIVE_GOAL_CONTRACT: Codex requires manual evidence when automation is insufficient'
+for section in Outcome 'Verification surface' Constraints Boundaries 'Iteration policy' 'Blocked stop condition'; do
+  assert_file_contains "$codex_skill" "## $section" "G08_NATIVE_GOAL_CONTRACT: Codex keeps $section as a separate goal section"
+  section_body="$(awk -v section="$section" '
+    $0 == "## " section { found=1; next }
+    found && /^## / { exit }
+    found { print }
+  ' "$codex_skill")"
+  assert_contains "$section_body" '^Given:' "G08_NATIVE_GOAL_CONTRACT: Codex gives $section an independent Given criterion"
+  assert_contains "$section_body" '^When:' "G08_NATIVE_GOAL_CONTRACT: Codex gives $section an independent When criterion"
+  assert_contains "$section_body" '^Then:' "G08_NATIVE_GOAL_CONTRACT: Codex gives $section an independent Then criterion"
+  assert_contains "$section_body" '^Positive scenario:' "G08_NATIVE_GOAL_CONTRACT: Codex gives $section a positive scenario"
+  assert_contains "$section_body" '^Negative scenario:' "G08_NATIVE_GOAL_CONTRACT: Codex gives $section a negative scenario"
+  assert_contains "$section_body" '^Edge case:' "G08_NATIVE_GOAL_CONTRACT: Codex gives $section an edge case"
+done
+codex_blocked_section="$(awk '
+  $0 == "## Blocked stop condition" { found=1; next }
+  found && /^## / { exit }
+  found { print }
+' "$codex_skill")"
+assert_not_contains "$codex_blocked_section" 'all section criteria pass|stop successfully|Positive scenario: <all' 'G08_NATIVE_GOAL_CONTRACT: Codex keeps success semantics outside the blocked branch'
+assert_file_contains "$codex_skill" 'plain English.*approval|approval.*plain English' 'G08_NATIVE_GOAL_CONTRACT: Codex confirms material ambiguity before setting the goal'
+assert_file_contains "$codex_skill" 'clear.*do not.*ask again|do not.*ask again.*clear' 'G08_NATIVE_GOAL_CONTRACT: Codex does not re-confirm clear intent'
+assert_file_contains "$codex_skill" 'next.*lowest-risk.*highest-evidence|lowest-risk.*highest-evidence.*next' 'G08_NATIVE_GOAL_CONTRACT: Codex chooses the next iteration from evidence'
+assert_file_contains "$codex_skill" 'attempted paths.*evidence.*blocker.*unlock|blocker.*unlock.*attempted paths' 'G08_NATIVE_GOAL_CONTRACT: Codex reports a complete blocked-stop handoff'
+assert_file_contains "$codex_skill" 'budget.*not.*success|not.*success.*budget' 'G08_NATIVE_GOAL_CONTRACT: Codex treats an enforced budget stop as incomplete'
 assert_file_contains "$codex_skill" '/goal <objective>' 'G08_NATIVE_GOAL_COMMAND: Codex documents the conditional native goal invocation'
 assert_file_contains "$codex_skill" '`/goal` to inspect it and the goal progress controls above the composer' 'G08_NATIVE_GOAL_COMMAND: Codex documents native goal UI controls'
 assert_file_contains "$codex_skill" 'pause or resume the goal' 'G08_NATIVE_GOAL_COMMAND: Codex documents goal pause/resume UI controls'

@@ -46,6 +46,13 @@ For a full protected run, conversational context may explain a request to contin
 it never selects a plan, run, or cursor. The protected host authority remains the only source of
 the exact lifecycle state.
 
+Before setting a native goal, apply this user-intent gate. If any material part of the outcome,
+verification surface, preservation constraint, allowed boundary, iteration policy, or blocked stop
+is unclear, state the proposed understanding in plain English and ask the user for approval of the
+one material decision before setting the goal. Do not make the user re-approve a clear request:
+if intent is clear, do not ask again; record the facts and proceed. This is conversational intent confirmation, not a replacement for
+the separate full-plan approval attestation.
+
 ## 3. Investigate before authoring
 
 Read repository guidance, implementation, tests, package scripts, CI configuration, and working
@@ -73,28 +80,48 @@ A full protected plan requires a host-owned green baseline before maker activati
 Persist one concise contract for normal interactive work, then freeze it with its observed result.
 It contains:
 
-1. one observable outcome and exact scope, including writable and protected paths;
+1. six distinct goal-quality sections—**Outcome**, **Verification surface**, **Constraints**,
+   **Boundaries**, **Iteration policy**, and **Blocked stop condition**—each with its own material
+ **Given**, completed action/state **When**, and independently observable **Then**; never merge
+ one section's criterion into another or replace it with generic prose;
+   for every section, separately name a representative positive scenario, a negative/rejected
+   scenario, and a material edge case. `Not applicable` is allowed only with an evidence-based
+   reason, never as a way to omit scenario analysis;
 2. the exact repository, issue, specification, or other sources to read first;
-3. explicit non-goals and constraints, including unrelated code, dependency, interface, and data
-   changes that are out of scope;
-4. one or more cumulative acceptance criteria: state material starting conditions as **Given**, the
-   completed action as **When**, and every independently observable success condition as **Then**;
-   all listed criteria are required;
-5. an exact acceptance command and explicit pass signal, plus a specific manual observation when
+3. an outcome whose `Then` names the externally checkable result, rather than an implementation
+   task or an aspiration;
+4. an exact verification surface and pass signal: a test, benchmark, report, artifact, command
+   output, or source material that proves the outcome, plus a specific manual observation when
    automation cannot establish a criterion;
-6. a documentation-impact decision: the exact documentation to update, or `not applicable` with
+5. preservation constraints and explicit non-goals, including unrelated code, dependency,
+   interface, and data changes that are out of scope;
+6. explicit writable and protected paths and the allowed files, tools, data, repositories, and
+   external resources. Repository-local resources are the default; expanding the boundary needs
+   recorded authorization;
+7. an evidence-led iteration policy: after every attempt, retain the hypothesis/action and result,
+   then select the next lowest-risk, highest-evidence action. Repeating a failed action without a
+   new diagnosis is not progress;
+8. a blocked stop condition: when no defensible path remains under the approved limits, stop
+   without claiming success and report attempted paths, evidence, the blocker, and the specific
+   input, access, or decision that would unlock progress;
+9. a documentation-impact decision: the exact documentation to update, or `not applicable` with
    a reason. User-visible behavior, configuration, interfaces, and operational changes require
    focused documentation unless a human approves the exception;
-7. relevant inherited repository checks, selected from investigation rather than copied blindly;
-8. credible alternatives considered and why each was rejected; and
-9. the observed exit/result after work, or a concise reason it could not be run; and
-10. for non-trivial work, a fresh read-only challenge result recorded before freezing or presenting
+10. relevant inherited repository checks, selected from investigation rather than copied blindly;
+11. credible alternatives considered and why each was rejected;
+12. the observed exit/result after work, or a concise reason it could not be run; and
+13. for non-trivial work, a fresh read-only challenge result recorded before freezing or presenting
     the contract.
 
-Record decisions that materially affect behavior, interfaces, data, security, verification, or
-irreversible/external actions. Always consider alternatives, but never invent a quota of fake
-options. Avoid unverifiable criteria such as “works correctly”; name the expected output, access
-decision, file, response, or other observable result instead. A lightweight contract is an
+Every successful contract treats its Outcome, Verification surface, Constraints, Boundaries, and
+Iteration policy criteria as required. The Blocked stop condition is a mutually exclusive
+non-success branch: its `Then` governs the handoff only after its `Given`/`When` establish that
+no defensible path remains. Record decisions that materially affect behavior, interfaces, data,
+security, verification, or irreversible/external actions.
+
+Always consider alternatives, but never invent a quota of fake options. Avoid unverifiable criteria
+such as “works correctly”; name the expected output, access decision, file, response, or other
+observable result instead. A lightweight contract is an
 auditable aid to review and resumption, not proof that a maker may self-certify unattended
 completion.
 
@@ -107,6 +134,16 @@ When monitoring a running goal, every user-facing status check follows that same
 format and names whether the run remains on track.
 Repeated failure without a new diagnosis or materially different candidate is no-progress, not a
 new iteration.
+
+When a host supplies an enforceable budget, a budget stop is incomplete work, not success and not
+a resolved blocker. Stop substantive work and report progress, evidence, the blocker, and the next
+useful step. Do not create a budget field or claim a hard budget when the host cannot measure and
+enforce it.
+
+For `research_design`, maintain a claim-evidence ledger. For each claim, name the source or other
+evidence surface, label the support as `confirmed`, `approximate`, `support-only`, or `blocked`,
+and record the remaining uncertainty. Do not represent an approximate reproduction or supporting
+source as confirmation.
 
 Where a host supports a native goal, its parent-level outcome and acceptance criteria must be
 self-contained, and its final acceptance check must be explicit. It may include one optional

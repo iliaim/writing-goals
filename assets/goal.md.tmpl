@@ -13,15 +13,78 @@ This document records intent and evidence. It has no lifecycle status and cannot
 Amend it only while refining the work; when the result is recorded, freeze it as the durable
 contract for this change.
 
-## Outcome and scope
+## Outcome
 
-- **Observable outcome:** <one externally checkable result>
+- **Observable outcome:** <one externally checkable result, not an implementation task or aspiration>
 - **Task class:** <behavioral_code | docs_config | refactor | research_design>
 - **Read first / sources of truth:** <exact repository files, issue, specification, or decision record>
-- **Writable paths:** <specific files or directories>
+- **Given:** <the material user, repository, or baseline condition that makes this outcome meaningful>
+- **When:** <the completed user action or state transition>
+- **Then:** <the one measurable end state that must be true>
+- **Positive scenario:** <the representative successful path and its expected result>
+- **Negative scenario:** <the rejected, invalid, or failure path and its expected safe result>
+- **Edge case:** <the boundary, empty, extreme, compatibility, or concurrent case and its expected result; `not applicable` requires an evidence-based reason>
+
+## Verification surface
+
+- **Evidence type:** <test | benchmark | report | artifact | command output | source material>
+- **Evidence location / command:** <exact test, benchmark, report, artifact path, command, or source>
+- **Expected signal:** <exit code, value, artifact property, source finding, or manual observation>
+- **Baseline:** <the safe scoped command and its result, or why it was not practical to run>
+- **Given:** <the discovered evidence surface is applicable to the outcome>
+- **When:** <a fresh check observes the completed outcome>
+- **Then:** <the exact expected signal proves the outcome; name any manual observation separately>
+- **Positive scenario:** <the normal evidence input and exact passing signal>
+- **Negative scenario:** <a broken, invalid, or missing condition and the exact failing/safe signal that prevents a false pass>
+- **Edge case:** <a threshold, empty result, flaky-risk, or partial-evidence case and how the proof handles it; `not applicable` requires an evidence-based reason>
+
+## Constraints
+
+- **Preservation requirements:** <behavior, compatibility, performance, security, policy, or check that must not regress>
 - **Protected paths:** <tests, policies, generated artifacts, or other paths that must not change>
 - **Non-goals / constraints:** <unrelated refactors, dependencies, interfaces, data, or other exclusions>
-- **Baseline:** <the safe scoped command and its result, or why it was not practical to run>
+- **Given:** <the protected behavior and checks are the baseline>
+- **When:** <Codex makes the bounded change>
+- **Then:** <each named preservation requirement remains true, with its own evidence where material>
+- **Positive scenario:** <the expected preservation observation after the intended change>
+- **Negative scenario:** <the prohibited regression and the check or observation that detects it>
+- **Edge case:** <a version, migration, permission, performance, or compatibility boundary and the preserved result; `not applicable` requires an evidence-based reason>
+
+## Boundaries
+
+- **Writable paths:** <specific files or directories>
+- **Allowed resources:** <allowed files, tools, data, repositories, and external services; default is repository-local resources only>
+- **Forbidden resources / actions:** <anything not authorized, including external systems, credentials, data, or repositories>
+- **Given:** <the listed scope and allowed resources are sufficient for the approved goal>
+- **When:** <Codex investigates, changes, or verifies the work>
+- **Then:** <only the allowed paths and resources are used; request approval before widening a boundary>
+- **Positive scenario:** <the normal in-bound operation and its allowed resource>
+- **Negative scenario:** <a prohibited path, tool, data source, repository, or action and the required refusal/escalation>
+- **Edge case:** <a generated file, transitive tool, credential-adjacent input, or shared resource and the handling rule; `not applicable` requires an evidence-based reason>
+
+## Iteration policy
+
+- **After every attempt:** <record the hypothesis/action, exact change, and observed evidence>
+- **Next action rule:** <choose the next lowest-risk, highest-evidence action that can test the current diagnosis>
+- **No-progress rule:** <for example, the same failure twice without a new diagnosis or materially different candidate>
+- **Given:** <an attempt has produced evidence or a failed check>
+- **When:** <selecting the next action>
+- **Then:** <the choice follows the recorded evidence; never retry blindly or treat repeated failure as progress>
+- **Positive scenario:** <new evidence identifies a safe next experiment>
+- **Negative scenario:** <the same failure recurs without a new diagnosis, so stop/reassess rather than retry>
+- **Edge case:** <conflicting, incomplete, noisy, or non-reproducible evidence and the disambiguating action; `not applicable` requires an evidence-based reason>
+
+## Blocked stop condition
+
+- **Blocked stop:** <when no defensible path remains under the approved scope, resources, evidence, or enforced limit>
+- **Blocked report:** <attempted paths; evidence gathered; blocker; specific input, access, or decision that would unlock progress>
+- **Budget stop, if the host enforces one:** <stop substantive work; report incomplete progress, evidence, blocker, and next useful step—not success>
+- **Given:** <no valid path remains, a required surface is unavailable, or an enforceable limit is reached>
+- **When:** <the blocked condition is established from evidence>
+- **Then:** <do not claim completion; provide the complete blocked report and wait for the named unlock>
+- **Positive scenario:** <a required access, source, or verification surface is unavailable after all approved in-bound paths are exhausted, so provide the complete blocked handoff>
+- **Negative scenario:** <the evidence is incomplete but a defensible next investigation remains, so continue rather than declare the goal blocked>
+- **Edge case:** <a budget limit, partial proof, unavailable verifier, or reversible workaround and the correct incomplete/escalation result; `not applicable` requires an evidence-based reason>
 
 ## Delivery plan and user review
 
@@ -44,26 +107,20 @@ record.
 Do not implement until the user has reviewed this plan, unless the review exception above applies.
 A phase or slice can enable the next phase but cannot complete the parent delivery objective.
 
-## Completion criteria
+## Parent completion rollup
 
-Use **Given** only for material starting conditions, **When** for the completed user action or
-state transition, and **Then** for independently observable results. Every `Then` criterion is
-mandatory; write the expected output, access decision, file, response, or other concrete signal,
-not “works correctly.”
+Do not merge the six goal-quality sections into a generic completion statement. Successful completion
+requires the Outcome, Verification surface, Constraints, Boundaries, and Iteration policy `Then`
+results plus every required proof; all success criteria below are mandatory. The Blocked stop
+condition is a mutually exclusive non-success branch: record it for resumption and escalation, but
+never treat its `Then` as a completion criterion.
 
-**Given:**
-
-- <material starting condition>
-
-**When:**
-
-- <completed action or state transition>
-
-**Then all of the following are true:**
-
-- <observable success criterion>
-- <observable edge case, authorization, compatibility, or regression criterion>
-- <automated or manual proof criterion, if it is itself the required result>
+- <Outcome Then: the observable end state>
+- <Verification surface Then: the exact proof signal>
+- <Constraints Then: each material preservation result>
+- <Boundaries Then: authorized-resource observation>
+- <Iteration policy Then: evidence-led next-action observation>
+- <Blocked stop condition Then: conditional non-success handoff when its trigger is established>
 
 ## Acceptance and regression checks
 
@@ -76,11 +133,7 @@ The checker reruns these commands independently when practical. Do not weaken, s
 check to obtain green. When a command cannot establish a `Then` criterion, record the precise
 manual observation required to establish it.
 
-## Stop condition and checkpoints
-
-- **Success stop:** <stop only when every `Then` criterion and required check passes>
-- **Human-needed stop:** <product input, absolute target, irreversible/external action, new dependency or ADR, or changed objective>
-- **No-progress stop:** <for example, the same failure twice without a new diagnosis or materially different candidate>
+## Checkpoints
 
 For coordinated or multi-turn work, record one concise checkpoint at each phase boundary:
 
@@ -120,6 +173,15 @@ Record the credible alternatives actually considered; do not invent a quota of a
 
 Do not create a new ADR or decision record as an implicit deliverable. Preserve an existing record
 when appropriate and return to the user if a new one needs approval.
+
+## Research evidence ledger
+
+Complete this section only for `research_design`; it is not a red/green substitute. Keep one row
+per claim rather than merging unrelated claims or implying that support is confirmation.
+
+| Claim | Evidence surface / source | Support status (`confirmed` | `approximate` | `support-only` | `blocked`) | Remaining uncertainty |
+|---|---|---|---|
+| <one falsifiable claim> | <exact source, reproduction, experiment, or audit> | <one status> | <what is not established> |
 
 ## Escalate instead of guessing when
 

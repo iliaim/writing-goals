@@ -14,6 +14,18 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Added
 
+- A six-part native-goal contract for Codex: separately testable Outcome, Verification surface,
+  Constraints, Boundaries, Iteration policy, and Blocked stop condition, each with independent
+  Given/When/Then criteria plus separate positive, negative, and edge scenarios. The contract
+  defaults resources to the local repository, records evidence-led next actions, treats an enforced
+  budget stop as incomplete, and requires a complete blocked handoff.
+- Materially ambiguous native goals now require a plain-English understanding check before the goal
+  is set; clear user intent proceeds without redundant confirmation. Research-design contracts now
+  include a claim-evidence ledger with explicit support states.
+- Native-goal quality fixtures covering measurable outcomes, research evidence, clear intent,
+  generic requests, ambiguity, weak proxies, boundary expansion, blind retries, and blocked or
+  budget stops. Each fixture is bound to its exact prompt and expected-property payload by a
+  SHA-256 digest, so accidental vector edits fail deterministically before scoring.
 - Product version and source-revision metadata in portable bundles and installed copies, plus
   explicit offline status and upstream update checks.
 - Native-goal completion-contract formats for Codex and Claude Code with bounded scope,
@@ -56,6 +68,10 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Changed
 
+- Aligned the Codex and Claude native-goal adapters on the same six independently evaluated
+  sections. Successful completion now requires the Outcome, Verification surface, Constraints,
+  Boundaries, and Iteration-policy evidence; a Blocked stop condition is explicitly a mutually
+  exclusive non-success handoff. Public worked examples follow the same complete contract.
 - Aligned lightweight and full-tier guidance around proportional verification, genuinely independent
   multi-slice work, and only host-enforceable time or cost limits.
 - Reorganized the README around user outcomes, first use, proof, scope, and trust boundaries.

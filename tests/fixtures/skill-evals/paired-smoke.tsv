@@ -3,3 +3,7 @@ smoke-claude	claude	with_skill	G10_LIVE_WITH_SKILL_COMPARISON
 smoke-claude	claude	without_skill	G10_LIVE_WITH_SKILL_COMPARISON
 smoke-codex	codex	with_skill	G10_LIVE_WITH_SKILL_COMPARISON
 smoke-codex	codex	without_skill	G10_LIVE_WITH_SKILL_COMPARISON
+native-goal-claude	claude	with_skill	G10_LIVE_NATIVE_GOAL_QUALITY
+native-goal-claude	claude	without_skill	G10_LIVE_NATIVE_GOAL_QUALITY
+native-goal-codex	codex	with_skill	G10_LIVE_NATIVE_GOAL_QUALITY
+native-goal-codex	codex	without_skill	G10_LIVE_NATIVE_GOAL_QUALITY

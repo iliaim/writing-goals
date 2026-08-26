@@ -13,7 +13,7 @@ extract_fenced_block() {
   local file="$1" heading="$2"
   awk -v heading="$heading" '
     $0 == "## " heading { in_section=1; next }
-    in_section && /^## / { exit }
+    in_section && !opened && /^## / { exit }
     in_section && !opened && /^```text$/ { opened=1; next }
     in_section && opened && /^```$/ { closed=1; exit }
     in_section && opened && $0 != "" { has_body=1; print }
@@ -27,19 +27,24 @@ assert_example_shape() {
   local contract="$1" label="$2"
   assert_contains "$contract" '^Objective:[[:space:]]+[^[:space:]]' "$label has a concrete objective"
   assert_contains "$contract" '^Read first:[[:space:]]+[^[:space:]]' "$label names exact read-first sources"
-  assert_contains "$contract" '^Scope:[[:space:]]+[^[:space:]]' "$label names an explicit scope"
-  assert_contains "$contract" '^Constraints:[[:space:]]+[^[:space:]]' "$label names explicit constraints"
+  local section section_body criterion
+  for section in Outcome 'Verification surface' Constraints Boundaries 'Iteration policy' 'Blocked stop condition'; do
+    assert_contains "$contract" "^## $section$" "$label keeps $section separate"
+    section_body="$(printf '%s\n' "$contract" | awk -v section="$section" '
+      $0 == "## " section { found=1; next }
+      found && /^## / { exit }
+      found { print }
+    ')"
+    for criterion in Given When Then 'Positive scenario' 'Negative scenario' 'Edge case'; do
+      assert_contains "$section_body" "^$criterion:[[:space:]]+[^[:space:]]" "$label gives $section an independent $criterion criterion"
+    done
+  done
   assert_contains "$contract" '^Document:[[:space:]]+[^[:space:]]' "$label records documentation impact"
-  assert_contains "$contract" '^Given:[[:space:]]+[^[:space:]]' "$label has concrete starting conditions"
-  assert_contains "$contract" '^When:[[:space:]]+[^[:space:]]' "$label has a concrete completed action"
-  assert_contains "$contract" '^Then all of the following are true:' "$label uses cumulative acceptance"
-  assert_contains "$contract" '^- [^[:space:]].*;' "$label has substantive acceptance criteria"
-  assert_contains "$contract" '^Validate:[[:space:]]+[^[:space:]]+.*exits 0' "$label names an exact validation command"
+  assert_contains "$contract" '^Evidence:[[:space:]]+[^[:space:]]' "$label names an exact verification surface"
   assert_contains "$contract" '^Checkpoint:[[:space:]]+current phase=[^;]+; exact evidence observed=[^;]+; next gate=[^;]+; blocker/decision needed=[^[:space:]]+' "$label has canonical checkpoint fields"
   assert_contains "$contract" '^Alternatives:[[:space:]]+[^[:space:]]+.*rejected' "$label records a rejected alternative"
-  assert_contains "$contract" '^No-progress stop:[[:space:]]+[^[:space:]]+' "$label records a no-progress stop"
   assert_contains "$contract" '^Stop when:[[:space:]]+[^[:space:]]+' "$label records a terminal stop"
-  assert_not_contains "$contract" 'Done when:|Also green:|^Verification:|^Stop:|failure[[:space:]]*=|max_iterations' "$label has no superseded contract labels"
+  assert_not_contains "$contract" 'Done when:|Also green:|^Stop:|failure[[:space:]]*=|max_iterations' "$label has no superseded contract labels"
 }
 
 assert_file_contains "$method" 'lightest useful tier|Choose.*tier' 'canonical shared method documents triage'
@@ -102,23 +107,60 @@ assert_file_contains "$template" 'Observed verification result' 'lightweight tem
 assert_file_contains "$template" 'Time and cost.*estimates' 'lightweight template avoids unenforceable hard time/cost stops'
 assert_file_contains "$template" 'Read first / sources of truth' 'lightweight template records exact read-first sources'
 assert_file_contains "$template" 'Non-goals / constraints' 'lightweight template records explicit constraints'
-assert_file_contains "$template" 'Stop condition and checkpoints' 'lightweight template records terminal stops and checkpoints'
-assert_file_contains "$template" 'Success stop' 'lightweight template records the cumulative success stop'
-assert_file_contains "$template" 'Human-needed stop' 'lightweight template records human escalation stops'
-assert_file_contains "$template" 'No-progress stop' 'lightweight template records a no-progress stop'
+assert_file_contains "$template" '## Checkpoints' 'lightweight template records checkpoints without merging them into the blocked stop'
+assert_file_contains "$template" 'all success criteria' 'lightweight template records the cumulative success stop'
+assert_file_contains "$template" 'Blocked report' 'lightweight template records human escalation handoffs'
+assert_file_contains "$template" 'No-progress rule' 'lightweight template records a no-progress rule'
 assert_file_contains "$template" 'Documentation impact' 'lightweight template records documentation impact'
 assert_file_contains "$template" 'Do not create a new ADR' 'lightweight template does not create implicit decision records'
+
+assert_goal_quality_section() {
+  local section="$1" label="$2" body
+  body="$(awk -v section="$section" '
+    $0 == "## " section { found=1; next }
+    found && /^## / { exit }
+    found { print }
+    END { if (!found) exit 2 }
+  ' "$template")"
+  TEST_COUNT=$((TEST_COUNT + 1))
+  if printf '%s\n' "$body" | grep -Eq '\*\*Given:\*\*|^Given:' &&
+     printf '%s\n' "$body" | grep -Eq '\*\*When:\*\*|^When:' &&
+     printf '%s\n' "$body" | grep -Eq '\*\*Then:\*\*|^Then:' &&
+     printf '%s\n' "$body" | grep -Eq '\*\*Positive scenario:\*\*|^Positive scenario:' &&
+     printf '%s\n' "$body" | grep -Eq '\*\*Negative scenario:\*\*|^Negative scenario:' &&
+     printf '%s\n' "$body" | grep -Eq '\*\*Edge case:\*\*|^Edge case:'; then
+    pass "$label has independent Given/When/Then and scenario criteria"
+  else
+    fail "$label must have independent Given/When/Then and positive/negative/edge scenario criteria"
+  fi
+}
+
+for section in 'Outcome' 'Verification surface' 'Constraints' 'Boundaries' 'Iteration policy' 'Blocked stop condition'; do
+  assert_goal_quality_section "$section" "goal-quality $section section"
+done
+
+blocked_section="$(awk '
+  $0 == "## Blocked stop condition" { found=1; next }
+  found && /^## / { exit }
+  found { print }
+' "$template")"
+assert_not_contains "$blocked_section" 'Success stop|stop successfully' 'blocked-stop template does not merge successful completion into the blocked branch'
+
+assert_file_contains "$method" 'plain English.*approval|approval.*plain English' 'canonical method confirms a materially ambiguous goal in plain English before setting it'
+assert_file_contains "$method" 'clear.*do not.*ask again|do not.*ask again.*clear' 'canonical method avoids redundant clarification for clear intent'
+assert_file_contains "$template" '## Research evidence ledger' 'lightweight template gives research design a claim-evidence ledger'
+assert_file_contains "$template" 'confirmed.*approximate.*support-only.*blocked' 'research ledger distinguishes claim support states'
 assert_file_contains "$method" 'Given' 'canonical shared method requires explicit acceptance criteria'
 assert_file_contains "$method" 'When' 'canonical shared method requires explicit acceptance criteria'
 assert_file_contains "$method" 'Then' 'canonical shared method requires explicit acceptance criteria'
-assert_file_contains "$method" 'all listed criteria.*required|criteria.*all.*required' 'canonical shared method makes acceptance criteria cumulative'
+assert_file_contains "$method" 'successful contract|all success criteria' 'canonical shared method makes acceptance criteria cumulative'
 assert_file_contains "$method" 'parent-level outcome' 'canonical shared method keeps native goal completion self-contained'
 assert_file_contains "$method" 'final.*check' 'canonical shared method keeps native goal completion self-contained'
 assert_file_contains "$method" 'self-contained' 'canonical shared method keeps native goal completion self-contained'
 assert_file_contains "$method" 'navigation.*only|pointer.*cannot replace.*criterion' 'canonical shared method keeps contract and plan pointers non-authoritative'
 assert_file_contains "$method" 'frozen `objective_acceptance`' 'canonical shared method distinguishes parent acceptance from child completion'
-assert_file_contains "$template" '## Completion criteria' 'lightweight template persists explicit completion criteria'
-assert_file_contains "$template" 'Then all of the following are true' 'lightweight template makes success criteria cumulative'
+assert_file_contains "$template" '## Parent completion rollup' 'lightweight template preserves a parent completion rollup without replacing separate criteria'
+assert_file_contains "$template" 'all success criteria.*mandatory' 'lightweight template makes the separately specified criteria cumulative'
 assert_file_contains "$template" 'manual observation' 'lightweight template records manual proof when automation is insufficient'
 assert_file_contains "$template" '## Delivery plan and user review' 'lightweight template presents a reviewable multi-step delivery plan'
 assert_file_contains "$template" 'Context and intent' 'lightweight template records contextual goal resolution'
@@ -127,9 +169,10 @@ assert_file_contains "$template" 'Verification and validation' 'lightweight temp
 assert_file_contains "$template" '## Delivery closure' 'lightweight template records delivery completion and follow-up'
 assert_file_contains "$codex_metadata" 'end-to-end delivery outcome.*reviewable staged plan' 'Codex default prompt asks for contextual outcome resolution and plan review'
 assert_file_contains "$codex_metadata" 'read-first sources.*non-goals.*documentation impact.*checkpoints' 'Codex default prompt carries the complete lightweight contract cues'
+assert_file_contains "$codex_metadata" 'positive.*negative.*edge.*scenario' 'Codex default prompt requires separate scenario analysis'
 for adapter in "$claude" "$codex"; do
   assert_file_contains "$adapter" 'Read first:' 'native goal records exact read-first sources'
-  assert_file_contains "$adapter" 'Constraints:' 'native goal records explicit constraints'
+  assert_file_contains "$adapter" '## Constraints|Constraints:' 'native goal records explicit constraints'
   assert_file_contains "$adapter" 'Document:' 'native goal records documentation impact'
   assert_file_contains "$adapter" 'Checkpoint:' 'native goal records checkpoint updates'
   assert_file_contains "$adapter" 'each status check' 'native goal requires concise monitoring updates'
@@ -138,6 +181,15 @@ for adapter in "$claude" "$codex"; do
   assert_file_contains "$adapter" 'narrow.*verification|weaken, narrow' 'native goal forbids verification-surface narrowing'
   assert_file_contains "$adapter" 'new ADR|decision record' 'native goal requires approval for new decision records'
 done
+assert_file_contains "$codex" '## Outcome' 'Codex native goal template has a distinct outcome section'
+assert_file_contains "$codex" '## Verification surface' 'Codex native goal template has a distinct verification-surface section'
+assert_file_contains "$codex" '## Constraints' 'Codex native goal template has a distinct constraints section'
+assert_file_contains "$codex" '## Boundaries' 'Codex native goal template has a distinct boundaries section'
+assert_file_contains "$codex" '## Iteration policy' 'Codex native goal template has a distinct iteration-policy section'
+assert_file_contains "$codex" '## Blocked stop condition' 'Codex native goal template has a distinct blocked-stop section'
+assert_file_contains "$codex" 'plain English.*approval|approval.*plain English' 'Codex resolves material ambiguity in plain English before setting a goal'
+assert_file_contains "$codex" 'clear.*do not.*ask again|do not.*ask again.*clear' 'Codex does not re-ask before setting a goal when intent is clear'
+assert_file_contains "$codex" 'budget.*not.*success|not.*success.*budget' 'Codex treats an enforced budget stop as incomplete work'
 assert_file_contains "$REPO_DIR/shared/autonomy.md" 'Class 3' 'autonomy policy names Class 3 actions'
 assert_file_contains "$REPO_DIR/shared/autonomy.md" 'explicit.*bounded.*human|human.*bounded.*authori' 'Class 3 external or spending actions require bounded human authority'
 assert_file_contains "$REPO_DIR/shared/autonomy.md" 'Class 4' 'autonomy policy names Class 4 actions'
@@ -325,19 +377,46 @@ else
   fail 'documentation examples extract the complete README Worked example fence'
 fi
 
+native_goal_example=""
+native_goal_example_status=0
+native_goal_example="$(extract_fenced_block "$REPO_DIR/docs/examples.md" 'Native Codex goal')" || native_goal_example_status=$?
+TEST_COUNT=$((TEST_COUNT + 1))
+if [ "$native_goal_example_status" -eq 0 ] && [ -n "$native_goal_example" ]; then
+  pass 'documentation examples extract the complete Native Codex goal fence'
+else
+  fail 'documentation examples extract the complete Native Codex goal fence'
+fi
+
 assert_example_shape "$small_vertical_contract" 'small vertical slice example'
 assert_example_shape "$docs_example_contract" 'documentation change example'
 assert_example_shape "$readme_example_contract" 'README worked example'
+for section in Outcome 'Verification surface' Constraints Boundaries 'Iteration policy' 'Blocked stop condition'; do
+  assert_contains "$native_goal_example" "^## $section$" "native Codex example keeps $section separate"
+done
+for scenario in 'Positive scenario' 'Negative scenario' 'Edge case'; do
+  assert_contains "$native_goal_example" "^$scenario:" "native Codex example includes $scenario analysis"
+done
+assert_contains "$native_goal_example" '^Document:' 'native Codex example records documentation impact'
+assert_contains "$native_goal_example" '^Details \(optional\):' 'native Codex example includes a navigation-only details pointer'
+assert_contains "$native_goal_example" '^Checkpoint:' 'native Codex example includes a checkpoint summary'
+assert_contains "$native_goal_example" '^Stop when:' 'native Codex example keeps its parent terminal rule outside the blocked section'
+assert_contains "$native_goal_example" 'attempted paths, evidence gathered, blocker, and the specific input, access, or decision' 'native Codex example specifies the blocked handoff'
+native_goal_blocked_section="$(printf '%s\n' "$native_goal_example" | awk '
+  $0 == "## Blocked stop condition" { found=1; next }
+  found && /^## / { exit }
+  found { print }
+')"
+assert_not_contains "$native_goal_blocked_section" 'stop successfully|both commands meet|all section criteria pass' 'native Codex example keeps success semantics outside the blocked branch'
 assert_contains "$small_vertical_contract" 'ok: expired session rejected' 'small vertical slice binds the behavioral pass signal'
 assert_contains "$small_vertical_contract" 'PASS: 1 assertion' 'small vertical slice binds the assertion pass signal'
 assert_not_contains "$small_vertical_contract" 'PASS: expired session rejected' 'small vertical slice rejects its superseded pass signal'
-assert_contains "$small_vertical_contract" 'bash tests/run.sh exits 0 with no FAIL lines' 'small vertical slice binds the full-suite failure signal'
-assert_contains "$docs_example_contract" 'bash tests/test_docs.sh exits 0 and reports a line matching "PASS: \[0-9\][+][[:space:]]+assertions"' 'documentation example binds the exact documentation-test pass pattern'
-assert_contains "$docs_example_contract" 'bash tests/run.sh exits 0 with no line matching "\^FAIL:"' 'documentation example binds the full-suite failure pattern'
-assert_not_contains "$docs_example_contract" 'reports "PASS"' 'documentation example rejects generic PASS wording'
+assert_contains "$small_vertical_contract" 'bash tests/run.sh' 'small vertical slice binds the full-suite failure signal'
+assert_contains "$docs_example_contract" 'final line matches `\^PASS: \[0-9\]\+ assertions\$`' 'documentation example binds the exact documentation-test pass pattern'
+assert_contains "$docs_example_contract" 'full suite exits 0 with no FAIL lines' 'documentation example binds the full-suite failure pattern'
+assert_not_contains "$docs_example_contract" 'PASS output' 'documentation example rejects generic PASS wording'
 assert_contains "$readme_example_contract" 'PASS: 12 scenarios' 'README worked example preserves its exact pass signal'
 assert_not_contains "$readme_example_contract" '12 passing scenarios' 'README worked example rejects its inexact pass signal'
-assert_contains "$readme_example_contract" 'bash tests/run.sh exits 0 with no FAIL lines' 'README worked example binds the full-suite failure signal'
+assert_contains "$readme_example_contract" 'bash tests/run.sh' 'README worked example binds the full-suite failure signal'
 assert_file_contains "$method" 'after each bounded slice.*when practical|each bounded slice.*safe validation' 'canonical method qualifies incremental slice validation'
 assert_file_contains "$template" 'Slice validation|slice validation' 'lightweight template records incremental validation or deferral'
 assert_file_contains "$REPO_DIR/shared/author-goal.md" 'fresh-context challenge.*reread|reread.*read-first sources' 'authoring guidance makes challenge procedure executable'

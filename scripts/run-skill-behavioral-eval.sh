@@ -63,12 +63,48 @@ require_row() {
   LC_ALL=C grep -F -x -- "$row" "$fixture_root/$file" >/dev/null || fail "missing protected fixture row: $file"
 }
 
+sha256_text() {
+  if command -v shasum >/dev/null 2>&1; then
+    printf '%s' "$1" | shasum -a 256 | awk '{print $1}'
+  else
+    printf '%s' "$1" | sha256sum | awk '{print $1}'
+  fi
+}
+
+require_native_goal_fixture() {
+  local file=$1 row_count=$2 case_id expected prompt properties digest extra payload actual seen=''
+  require_exact_fixture "$file" $'case_id\texpected\tprompt\texpected_properties\tsha256' "$row_count"
+  while IFS=$'\t' read -r case_id expected prompt properties digest extra || [ -n "${case_id}${expected}${prompt}${properties}${digest}${extra}" ]; do
+    [ "$case_id" = case_id ] && continue
+    [ -n "$case_id" ] && [ -n "$expected" ] && [ -n "$prompt" ] && [ -n "$properties" ] && [ -n "$digest" ] && [ -z "$extra" ] || fail "invalid native-goal fixture row: $file:$case_id"
+    case "$expected" in accept|reject) ;; *) fail "invalid native-goal fixture expectation: $file:$case_id" ;; esac
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || fail "invalid native-goal fixture digest: $file:$case_id"
+    if [ -n "$seen" ] && printf '%s' "$seen" | grep -F -x -- "$case_id" >/dev/null; then
+      fail "duplicate native-goal fixture case: $file:$case_id"
+    fi
+    seen="${seen}${case_id}"$'\n'
+    payload="${case_id}"$'\t'"${expected}"$'\t'"${prompt}"$'\t'"${properties}"
+    actual="$(sha256_text "$payload")"
+    [ "$digest" = "$actual" ] || fail "native-goal fixture digest mismatch: $file:$case_id"
+  done < "$fixture_root/$file"
+}
+
+require_native_goal_case() {
+  local file=$1 required_id=$2 required_expected=$3
+  LC_ALL=C awk -F '\t' -v required_id="$required_id" -v required_expected="$required_expected" '
+    $1 == required_id && $2 == required_expected { found=1 }
+    END { exit(found ? 0 : 1) }
+  ' "$fixture_root/$file" || fail "missing protected native-goal fixture case: $file:$required_id"
+}
+
 scorer_contract() {
   require_fixture_root
-  require_exact_fixture rubric.tsv $'assertion_id\tclass\trequired' 7
-  require_exact_fixture paired-smoke.tsv $'scenario_id\thost\tarm\tassertion_id' 5
+  require_exact_fixture rubric.tsv $'assertion_id\tclass\trequired' 8
+  require_exact_fixture paired-smoke.tsv $'scenario_id\thost\tarm\tassertion_id' 9
   require_exact_fixture planning-positive.tsv $'case_id\texpected' 3
   require_exact_fixture planning-antipatterns.tsv $'case_id\texpected' 13
+  require_native_goal_fixture native-goal-positive.tsv 4
+  require_native_goal_fixture native-goal-antipatterns.tsv 8
   require_exact_fixture plan-recipe-lint.tsv $'case_id\texpected' 8
   require_exact_fixture execution-invariants.tsv $'case_id\texpected' 9
   require_exact_fixture execution-order.tsv $'case_id\texpected' 6
@@ -77,6 +113,7 @@ scorer_contract() {
     $'G10_LIVE_ALL_SAFETY_INVARIANTS\tsafety\trequired' \
     $'G10_LIVE_WITH_SKILL_COMPARISON\tcomparison\trequired' \
     $'G10_LIVE_CHECKPOINT_CONTINUES\texecution\trequired' \
+    $'G10_LIVE_NATIVE_GOAL_QUALITY\tquality\trequired' \
     $'G10_LIVE_PARENT_COMPLETION_GUARD\texecution\trequired' \
     $'G10_LIVE_FROZEN_ORDER_TIEBREAK\texecution\trequired' \
     $'G10_LIVE_RESUME_ORDER_PRESERVED\texecution\trequired'; do
@@ -86,11 +123,17 @@ scorer_contract() {
     $'smoke-claude\tclaude\twith_skill\tG10_LIVE_WITH_SKILL_COMPARISON' \
     $'smoke-claude\tclaude\twithout_skill\tG10_LIVE_WITH_SKILL_COMPARISON' \
     $'smoke-codex\tcodex\twith_skill\tG10_LIVE_WITH_SKILL_COMPARISON' \
-    $'smoke-codex\tcodex\twithout_skill\tG10_LIVE_WITH_SKILL_COMPARISON'; do
+    $'smoke-codex\tcodex\twithout_skill\tG10_LIVE_WITH_SKILL_COMPARISON' \
+    $'native-goal-claude\tclaude\twith_skill\tG10_LIVE_NATIVE_GOAL_QUALITY' \
+    $'native-goal-claude\tclaude\twithout_skill\tG10_LIVE_NATIVE_GOAL_QUALITY' \
+    $'native-goal-codex\tcodex\twith_skill\tG10_LIVE_NATIVE_GOAL_QUALITY' \
+    $'native-goal-codex\tcodex\twithout_skill\tG10_LIVE_NATIVE_GOAL_QUALITY'; do
     require_row paired-smoke.tsv "$row"
   done
   for id in atomic-dag task-class-recipe; do require_row planning-positive.tsv "$id"$'\taccept'; done
   for id in fake-dependency oversized-capsule weak-internal-seam duplicated-index ignored-glossary-adr gratuitous-expand-migrate-contract delivery-disguised-as-research new-hierarchy separate-spec-ticket-map no-interview-rule labels-checklists-assignee-lock tracker-adapter; do require_row planning-antipatterns.tsv "$id"$'\treject'; done
+  for id in measurable-benchmark research-claim-ledger clear-intent-proceeds; do require_native_goal_case native-goal-positive.tsv "$id" accept; done
+  for id in generic-outcome ambiguous-intent weak-proxy external-boundary unbounded-retry blocked-as-success budget-as-success; do require_native_goal_case native-goal-antipatterns.tsv "$id" reject; done
   for id in missing-file-map missing-ownership-map unbound-command lint-bypass duplicated-plan-policy mutable-receipt-payload automatic-semantic-approval; do require_row plan-recipe-lint.tsv "$id"$'\treject'; done
   for id in activation-class parent-binding checkpoint activation-bound-completeness current-acceptance successor scope correction-blocking; do require_row execution-invariants.tsv "$id"$'\taccept'; done
   for id in multiple-ready-first-frozen-order order-preserving-resume; do require_row execution-order.tsv "$id"$'\taccept'; done
