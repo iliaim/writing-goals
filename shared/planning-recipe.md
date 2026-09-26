@@ -41,6 +41,13 @@ navigation index links to the canonical plan but does not duplicate this policy.
 receipt must identify an independent read-only agent, pass, and bind the exact plan manifest digest;
 `assets/validate-review-packet.sh` is the pre-human presentation gate.
 
+Before dispatching the challenger, lint every exact verification command in the final plan revision
+at the command level. Execute read-only commands against the frozen baseline or a disposable fixture
+when practical; otherwise perform a syntax/argument smoke check and record the limitation. In
+particular, validate embedded shell, JavaScript, and `jq` payloads after their final quoting is
+written. The challenger reviews scope, semantics, and safety; it is not the first parser for a
+command that the author could have checked locally.
+
 The receipt fields are not trusted provenance by themselves. The host owns independent dispatch
 identity and must enforce the validator on the presentation path for this to be a hard gate; absent
 that integration, the receipt is evidence of a cooperative process step only.
