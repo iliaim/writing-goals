@@ -83,6 +83,11 @@ recorded. Keep or link full output for failures and when it helps diagnosis.
 Investigation and contract authoring come before either role is assigned, so they sit outside both
 lanes.
 
+When a reviewed plan changes, the shipped impact tools can preserve unaffected evidence: formatting
+only is reused, a local change reviews its reverse dependency closure, and global or ambiguous
+impact falls back to the full protected review. The scoped record is evidence, never lifecycle
+authority.
+
 ## Why it exists
 
 Ordinary prompts describe work, but they rarely define a trustworthy end state:

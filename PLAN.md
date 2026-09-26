@@ -116,6 +116,9 @@ platform constraints differ.
 - Reconciled the agent-facing goal contract across the shared method, authoring template, native
   adapters, public examples, and documentation tests; native Codex `/goal` is conditional on
   active-surface availability and remains separate from protected lifecycle authority.
+- Added conservative incremental-review evidence: explicit manifest impact classification, argv-only
+  command preflight, and scoped receipts that preserve unaffected evidence while escalating global
+  or ambiguous changes to the existing protected exact-plan gate.
 
 Git history and tracked tests are the durable evidence for this work. Temporary task reports and
 local audit workspaces are intentionally ignored and are not evidence artifacts.

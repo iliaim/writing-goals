@@ -105,6 +105,20 @@ record.
 | Delivery and closure | <handoff, authorized publication, residual risks, evidence> | <complete / follow-up> |
 
 Do not implement until the user has reviewed this plan, unless the review exception above applies.
+
+## Revision review scope
+
+- **Prior manifest:** <exact prior review manifest and digest, or not applicable>
+- **Current manifest:** <exact current review manifest and digest>
+- **Impact command:** `assets/review-impact.sh --base PRIOR --current CURRENT`
+- **Classification:** <reuse / presentation_only / delta_review / full_review>
+- **Affected closure:** <changed node ids plus reverse dependency closure, or full-review reason>
+- **Scoped receipt:** <exact evidence-only receipt and validator result, or full protected receipt>
+
+Presentation-only revisions do not require substantive re-review. A delta review covers only the
+changed nodes and their reverse dependency closure. Objective, acceptance, policy, toolchain,
+dependency topology, incomplete, overlapping, or unknown impact uses the full protected review
+path. A scoped receipt never approves, activates, closes, or replaces a plan.
 A phase or slice can enable the next phase but cannot complete the parent delivery objective.
 
 ## Parent completion rollup

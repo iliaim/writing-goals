@@ -219,6 +219,13 @@ maker may not weaken, skip, delete, or rewrite the verification surface to pass.
 gate, its retry counter, and surface protection are required for every full-tier run. OS sandbox
 and egress containment remain additional controls for unattended execution.
 
+When a plan revision is smaller than the original review scope, retain evidence by deterministic
+impact rather than by changed paths alone: presentation-only edits reuse it, node changes review
+the changed nodes and reverse dependency closure, and global or ambiguous inputs use the full
+review path. Bind the decision to explicit objective, acceptance, policy, toolchain, command,
+dependency, and node digests. A scoped receipt records evidence only; it never replaces host-owned
+approval, lifecycle, or the protected exact-plan validator.
+
 Iteration caps are enforceable controls. Time and cost are planning estimates and escalation
 signals unless the host explicitly supplies a trustworthy measurement and enforcement mechanism;
 do not describe them as hard stops otherwise.

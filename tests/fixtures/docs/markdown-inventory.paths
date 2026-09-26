@@ -25,6 +25,7 @@ claude/agents/writing-goals-verifier.md
 codex/SKILL.md
 docs/codex-goals-research.md
 docs/examples.md
+docs/incremental-review-research.md
 docs/quickstart.md
 docs/security-model.md
 shared/author-goal.md

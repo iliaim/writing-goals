@@ -29,6 +29,11 @@ dispatch identity/provenance and invoke the validator on the presentation path. 
 exposes no such integration, treat this as a cooperative process check and disclose that
 limitation with the packet rather than claiming an enforced trust boundary.
 
+Interactive revisions may use the evidence-only impact classifier: preserve presentation-only
+evidence, review only changed nodes plus their reverse dependency closure, and escalate global,
+topology, incomplete, or ambiguous impact to this full workflow. This optimization never changes
+the protected approval or exact-plan gate.
+
 Before activation, the oracle author defines and freezes the oracle-owned verification surface.
 The host records a protected preflight baseline proving it was green and frozen before maker work.
 The maker never writes oracle-owned paths.

@@ -29,7 +29,7 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
 require_bundle() {
   local path
-  for path in claude/SKILL.md codex/SKILL.md shared/method.md assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh; do
+  for path in claude/SKILL.md codex/SKILL.md shared/method.md assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
     [ -f "$bundle_root/$path" ] && [ ! -L "$bundle_root/$path" ] || { fail "invalid bundle: $path"; return 1; }
   done
   for role in $roles; do

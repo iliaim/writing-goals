@@ -41,7 +41,7 @@ for entry in claude codex shared assets; do
 done
 # These source-side renderers are installed as host-native assets because the
 # review gate must be callable from the installed skill, not only this checkout.
-for tool in render-planning-receipt.sh validate-review-packet.sh; do
+for tool in render-planning-receipt.sh validate-review-packet.sh review-impact.sh preflight-verification-commands.sh render-scoped-review-receipt.sh validate-scoped-review.sh; do
   cp -p "$source_root/scripts/$tool" "$stage/assets/$tool"
   cp -p "$source_root/scripts/$tool" "$stage/codex/assets/$tool"
 done

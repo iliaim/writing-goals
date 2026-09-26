@@ -27,6 +27,10 @@ references as the task requires; this adapter adds only Codex-native integration
 - Before presenting a non-trivial plan, invoke the separate read-only challenger and validate its
   exact-plan receipt with `assets/validate-review-packet.sh`; do not present a review packet while
   the challenge is missing, stale, non-independent, or red.
+- When revising an already reviewed plan, classify the exact semantic impact with
+  `assets/review-impact.sh`: reuse presentation-only evidence, review changed nodes plus their
+  reverse dependency closure, and use the full protected path for global or ambiguous impact.
+  Scoped receipts are evidence only and never replace the protected validator.
 
 ## Current Codex platform facts
 

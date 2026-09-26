@@ -48,6 +48,18 @@ particular, validate embedded shell, JavaScript, and `jq` payloads after their f
 written. The challenger reviews scope, semantics, and safety; it is not the first parser for a
 command that the author could have checked locally.
 
+For an interactive revision with explicit node metadata, classify the change before asking for a
+new substantive review. `scripts/review-impact.sh` compares the closed-world
+`writing-goals-review-manifest/v1`: presentation-only changes reuse prior evidence, a changed node
+reviews that node plus its reverse dependency closure, and objective/acceptance/policy/toolchain,
+topology, overlap, incomplete, or unknown impact escalates to the full exact-plan gate. The
+classifier fails closed on unknown fields, invalid digests, duplicate ids, missing dependencies, and
+cycles. Scoped receipts are evidence-only and cannot approve, activate, close, or replace a plan.
+
+Verification commands use `writing-goals-command-manifest/v1` and the argv-only
+`scripts/preflight-verification-commands.sh`. It resolves executables and syntax-checks only
+supported `bash|sh|zsh -n` forms; it never executes arbitrary commands or treats prose as proof.
+
 The receipt fields are not trusted provenance by themselves. The host owns independent dispatch
 identity and must enforce the validator on the presentation path for this to be a hard gate; absent
 that integration, the receipt is evidence of a cooperative process step only.
