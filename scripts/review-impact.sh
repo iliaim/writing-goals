@@ -37,16 +37,16 @@ validate_manifest() {
   jq -e 'type == "object"' "$file" >/dev/null 2>&1 || fail "manifest is not a JSON object: $file"
   actual="$(jq -r 'keys_unsorted | sort | join(",")' "$file")" || fail "cannot read manifest keys: $file"
   [ "$actual" = "$top_keys" ] || fail "manifest has unknown or missing top-level keys: $file"
-  jq -e --arg keys "$node_keys" '
+  jq -e --arg keys "$node_keys" --arg digest_re "$digest_re" --arg id_re "$id_re" '
     .schema == "writing-goals-review-manifest/v1" and
-    (.revision_digest | type == "string" and test("^sha256:[0-9a-f]{64}$")) and
-    ([.objective_digest,.acceptance_digest,.policy_digest,.toolchain_digest][] | type == "string" and test("^sha256:[0-9a-f]{64}$")) and
+    (.revision_digest | type == "string" and test($digest_re)) and
+    ([.objective_digest,.acceptance_digest,.policy_digest,.toolchain_digest][] | type == "string" and test($digest_re)) and
     (.dependency_graph_complete | type == "boolean") and
     (.nodes | type == "array" and length > 0) and
     (all(.nodes[]; (keys_unsorted | sort | join(",")) == $keys)) and
-    (all(.nodes[]; (.id | type == "string" and test("^[A-Za-z0-9._-]+$")))) and
-    (all(.nodes[]; ([.semantic_digest,.command_digest,.toolchain_digest,.policy_digest][] | type == "string" and test("^sha256:[0-9a-f]{64}$")))) and
-    (all(.nodes[]; (.dependencies | type == "array" and all(.[]; type == "string" and test("^[A-Za-z0-9._-]+$"))))) and
+    (all(.nodes[]; (.id | type == "string" and test($id_re)))) and
+    (all(.nodes[]; ([.semantic_digest,.command_digest,.toolchain_digest,.policy_digest][] | type == "string" and test($digest_re)))) and
+    (all(.nodes[]; (.dependencies | type == "array" and all(.[]; type == "string" and test($id_re))))) and
     (([.nodes[].id] | length) == ([.nodes[].id] | unique | length)) and
     (all(.nodes[]; (.dependencies | length) == (.dependencies | unique | length))) and
     (. as $root | ($root.nodes | map(.id)) as $ids | all($root.nodes[]; all(.dependencies[]?; . as $d | ($ids | index($d)) != null)))
@@ -55,8 +55,6 @@ validate_manifest() {
   expected="sha256:$(printf '%s' "$canonical" | shasum -a 256 | awk '{print $1}')"
   actual="$(jq -r '.revision_digest' "$file")"
   [ "$actual" = "$expected" ] || fail "revision_digest does not match canonical manifest: $file"
-  # A false completeness bit is valid metadata but forces the conservative route.
-  jq -e '(.dependency_graph_complete == true) or (.dependency_graph_complete == false)' "$file" >/dev/null || fail "invalid completeness flag: $file"
   # Reject cycles with a small recursive jq graph walk.
   jq -e '
     def reaches($root; $id; $path):

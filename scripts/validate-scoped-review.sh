@@ -15,8 +15,26 @@ while [ "$#" -gt 0 ]; do
 done
 [ -f "$impact" ] && [ -f "$receipt" ] && [ -f "$manifest" ] || usage
 command -v jq >/dev/null 2>&1 || fail 'jq is required'
-jq -e 'type == "object" and (keys_unsorted|sort|join(",")) == "base_revision_digest,challenger_id,challenger_mode,current_revision_digest,evidence_ref,findings_ref,impact_report_digest,plan_manifest_digest,reviewed_nodes,reviewer_id,schema,scope_kind,status" and .schema == "writing-goals-scoped-review/v1" and (.scope_kind == "presentation_only" or .scope_kind == "delta_review") and .challenger_mode == "read_only_independent" and .status == "pass" and (.challenger_id|type == "string" and test("^[A-Za-z0-9._-]+$")) and (.reviewer_id|type == "string" and test("^[A-Za-z0-9._-]+$")) and ([.base_revision_digest,.current_revision_digest,.plan_manifest_digest,.impact_report_digest][] | type == "string" and test("^sha256:[0-9a-f]{64}$")) and (.reviewed_nodes|type == "array" and all(.[]; type == "string" and test("^[A-Za-z0-9._-]+$")) and (length == (unique|length))) and (.findings_ref|type == "string" and length > 0) and (.evidence_ref|type == "string" and length > 0)' "$receipt" >/dev/null 2>&1 || fail 'receipt schema or authority fields are invalid'
-jq -e '.schema == "writing-goals-review-impact/v1" and (.classification == "presentation_only" or .classification == "delta_review")' "$impact" >/dev/null 2>&1 || fail 'impact report is not a scoped report'
+digest_re='^sha256:[0-9a-f]{64}$'
+id_re='^[A-Za-z0-9._-]+$'
+jq -e --arg digest_re "$digest_re" --arg id_re "$id_re" '
+  type == "object" and
+  (keys_unsorted | sort | join(",")) == "base_revision_digest,challenger_id,challenger_mode,current_revision_digest,evidence_ref,findings_ref,impact_report_digest,plan_manifest_digest,reviewed_nodes,reviewer_id,schema,scope_kind,status" and
+  .schema == "writing-goals-scoped-review/v1" and
+  (.scope_kind == "presentation_only" or .scope_kind == "delta_review") and
+  .challenger_mode == "read_only_independent" and
+  .status == "pass" and
+  (.challenger_id | type == "string" and test($id_re)) and
+  (.reviewer_id | type == "string" and test($id_re)) and
+  ([.base_revision_digest,.current_revision_digest,.plan_manifest_digest,.impact_report_digest][] | type == "string" and test($digest_re)) and
+  (.reviewed_nodes | type == "array" and all(.[]; type == "string" and test($id_re)) and (length == (unique | length))) and
+  (.findings_ref | type == "string" and length > 0) and
+  (.evidence_ref | type == "string" and length > 0)
+' "$receipt" >/dev/null 2>&1 || fail 'receipt schema or authority fields are invalid'
+jq -e '
+  .schema == "writing-goals-review-impact/v1" and
+  (.classification == "presentation_only" or .classification == "delta_review")
+' "$impact" >/dev/null 2>&1 || fail 'impact report is not a scoped report'
 current="$(jq -r '.current_revision_digest' "$impact")"
 manifest_digest="$(jq -r '.revision_digest' "$manifest")"
 [ "$manifest_digest" = "$current" ] || fail 'manifest does not match impact current revision'

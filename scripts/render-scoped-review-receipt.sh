@@ -23,14 +23,34 @@ done
 command -v jq >/dev/null 2>&1 || fail 'jq is required'
 case "$scope" in presentation_only|delta_review) ;; *) fail 'scope-kind must be presentation_only or delta_review' ;; esac
 [ "$status" = pass ] || fail 'scoped receipts require status pass'
-printf '%s' "$challenger" | grep -Eq '^[A-Za-z0-9._-]+$' || fail 'invalid challenger id'
-printf '%s' "$reviewer" | grep -Eq '^[A-Za-z0-9._-]+$' || fail 'invalid reviewer id'
+id_re='^[A-Za-z0-9._-]+$'
+printf '%s' "$challenger" | grep -Eq "$id_re" || fail 'invalid challenger id'
+printf '%s' "$reviewer" | grep -Eq "$id_re" || fail 'invalid reviewer id'
 [ -n "$findings" ] && [ -n "$evidence" ] || fail 'evidence references are required'
-jq -e --arg scope "$scope" '.schema == "writing-goals-review-impact/v1" and (.classification == $scope) and (.affected_nodes|type == "array") and (.current_revision_digest|test("^sha256:[0-9a-f]{64}$"))' "$impact" >/dev/null 2>&1 || fail 'impact report does not match scope'
+digest_re='^sha256:[0-9a-f]{64}$'
+jq -e --arg scope "$scope" --arg digest_re "$digest_re" '
+  .schema == "writing-goals-review-impact/v1" and
+  .classification == $scope and
+  (.affected_nodes | type == "array") and
+  (.current_revision_digest | type == "string" and test($digest_re))
+' "$impact" >/dev/null 2>&1 || fail 'impact report does not match scope'
 current="$(jq -r '.current_revision_digest' "$impact")"
 manifest_digest="$(jq -r '.revision_digest' "$manifest")"
 [ "$manifest_digest" = "$current" ] || fail 'manifest digest does not match impact report'
 reviewed="$(jq -c 'if .classification == "delta_review" then .affected_nodes else [] end' "$impact")"
 report_digest="sha256:$(shasum -a 256 "$impact" | awk '{print $1}')"
-receipt="$(jq -n --arg schema 'writing-goals-scoped-review/v1' --arg scope "$scope" --arg base "$(jq -r '.base_revision_digest' "$impact")" --arg current "$current" --arg manifest_digest "$manifest_digest" --arg impact "$report_digest" --argjson reviewed "$reviewed" --arg challenger "$challenger" --arg reviewer "$reviewer" --arg status "$status" --arg findings "$findings" --arg evidence "$evidence" '{schema:$schema,scope_kind:$scope,base_revision_digest:$base,current_revision_digest:$current,plan_manifest_digest:$manifest_digest,impact_report_digest:$impact,reviewed_nodes:$reviewed,challenger_id:$challenger,challenger_mode:"read_only_independent",reviewer_id:$reviewer,status:$status,findings_ref:$findings,evidence_ref:$evidence}')"
+receipt="$(jq -n \
+  --arg schema 'writing-goals-scoped-review/v1' \
+  --arg scope "$scope" \
+  --arg base "$(jq -r '.base_revision_digest' "$impact")" \
+  --arg current "$current" \
+  --arg manifest_digest "$manifest_digest" \
+  --arg impact "$report_digest" \
+  --argjson reviewed "$reviewed" \
+  --arg challenger "$challenger" \
+  --arg reviewer "$reviewer" \
+  --arg status "$status" \
+  --arg findings "$findings" \
+  --arg evidence "$evidence" \
+  '{schema:$schema,scope_kind:$scope,base_revision_digest:$base,current_revision_digest:$current,plan_manifest_digest:$manifest_digest,impact_report_digest:$impact,reviewed_nodes:$reviewed,challenger_id:$challenger,challenger_mode:"read_only_independent",reviewer_id:$reviewer,status:$status,findings_ref:$findings,evidence_ref:$evidence}')"
 printf '%s\n' "$receipt" > "$output"

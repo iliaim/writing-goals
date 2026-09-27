@@ -14,7 +14,18 @@ while [ "$#" -gt 0 ]; do
 done
 [ -f "$manifest" ] || fail "manifest is missing: $manifest"
 command -v jq >/dev/null 2>&1 || fail 'jq is required'
-jq -e 'type == "object" and (keys_unsorted|sort|join(",")) == "commands,schema" and .schema == "writing-goals-command-manifest/v1" and (.commands|type == "array" and length > 0) and (all(.commands[]; (keys_unsorted|sort|join(",")) == "argv,expected_exit,id")) and (all(.commands[]; .id|type == "string" and test("^[A-Za-z0-9._-]+$"))) and (([.commands[].id]|length) == ([.commands[].id]|unique|length)) and (all(.commands[]; .argv|type == "array" and length > 0 and all(.[]; type == "string" and length > 0))) and (all(.commands[]; .expected_exit|type == "number" and floor == . and . >= 0 and . <= 255))' "$manifest" >/dev/null 2>&1 || fail 'manifest schema, keys, or values are invalid'
+id_re='^[A-Za-z0-9._-]+$'
+jq -e --arg id_re "$id_re" '
+  type == "object" and
+  (keys_unsorted | sort | join(",")) == "commands,schema" and
+  .schema == "writing-goals-command-manifest/v1" and
+  (.commands | type == "array" and length > 0) and
+  (all(.commands[]; (keys_unsorted | sort | join(",")) == "argv,expected_exit,id")) and
+  (all(.commands[]; .id | type == "string" and test($id_re))) and
+  (([.commands[].id] | length) == ([.commands[].id] | unique | length)) and
+  (all(.commands[]; .argv | type == "array" and length > 0 and all(.[]; type == "string" and length > 0))) and
+  (all(.commands[]; .expected_exit | type == "number" and floor == . and . >= 0 and . <= 255))
+' "$manifest" >/dev/null 2>&1 || fail 'manifest schema, keys, or values are invalid'
 
 results='[]'
 count="$(jq -r '.commands|length' "$manifest")"
@@ -48,5 +59,9 @@ while [ "$i" -lt "$count" ]; do
   results="$(jq -c --arg id "$id" --arg executable "$resolved" --arg syntax "$syntax" '. + [{id:$id,executable:$executable,syntax:$syntax}]' <<< "$results")"
   i=$((i + 1))
 done
-report="$(jq -nc --arg schema 'writing-goals-command-preflight/v1' --arg manifest_digest "sha256:$(shasum -a 256 "$manifest" | awk '{print $1}')" --argjson commands "$results" '{schema:$schema,status:"pass",manifest_digest:$manifest_digest,commands:$commands}')"
+report="$(jq -nc \
+  --arg schema 'writing-goals-command-preflight/v1' \
+  --arg manifest_digest "sha256:$(shasum -a 256 "$manifest" | awk '{print $1}')" \
+  --argjson commands "$results" \
+  '{schema:$schema,status:"pass",manifest_digest:$manifest_digest,commands:$commands}')"
 if [ -n "$output" ]; then printf '%s\n' "$report" > "$output"; else printf '%s\n' "$report"; fi
