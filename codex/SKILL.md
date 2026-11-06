@@ -1,6 +1,6 @@
 ---
 name: writing-goals
-description: Use when writing a bounded Codex completion contract, running unattended work, or decomposing a large objective into verifiable sub-goals.
+description: Write and follow an outcome-focused goal for multi-turn or unattended work. Use when success needs observable proof; skip direct one-shot edits with no useful verification boundary.
 ---
 
 # Writing goals for Codex
@@ -24,9 +24,9 @@ references as the task requires; this adapter adds only Codex-native integration
 - Stop and PreToolUse hooks are cooperative backstops, not a security boundary or containment.
   Run unattended work in an OS-level sandbox (for example, a `sandbox-exec` profile where
   available) with only the intended writable source paths.
-- Before presenting a non-trivial plan, invoke the separate read-only challenger and validate its
-  exact-plan receipt with `assets/validate-review-packet.sh`; do not present a review packet while
-  the challenge is missing, stale, non-independent, or red.
+- Use an independent challenge when it can resolve material scope, acceptance, or risk uncertainty.
+  Exact-plan receipt validation is required for full protected plans only; it is not a routine
+  lightweight gate. A receipt checks shape and freshness, not reviewer identity.
 - When revising an already reviewed plan, classify the exact semantic impact with
   `assets/review-impact.sh`: reuse presentation-only evidence, review changed nodes plus their
   reverse dependency closure, and use the full protected path for global or ambiguous impact.
@@ -41,6 +41,8 @@ references as the task requires; this adapter adds only Codex-native integration
   be denied using `permissionDecision:"deny"` or exit 2 with the reason on stderr.
 
 ## Native Codex goal
+
+See the current [Codex hook documentation](https://learn.chatgpt.com/docs/hooks) and [slash command reference](https://learn.chatgpt.com/docs/reference/slash-commands).
 
 For a run that warrants a native Codex goal, bind one native Codex goal to the complete objective/run
 only when `/goal` is available in the active Codex surface. Start it with `/goal <objective>`; use
@@ -64,106 +66,37 @@ activity, whether the run remains on track, and the next gate.
 Use this shorthand only to compose the contract; retain every section below rather than merging
 them into one sentence:
 
-`/goal <desired end state> verified by <specific evidence> while preserving <constraints>. Use <allowed boundaries>. Between iterations, <evidence-led next action>. If blocked, <blocked report and unlock>.`
+`/goal <desired end state> verified by <specific evidence> while preserving <constraints>. Use <allowed boundaries>. If blocked, <blocked report and unlock>.`
 
 ```text
 Objective: <one complete parent outcome>
 Read first: <exact repository files, issue, specification, or decision record>
 
 ## Outcome
-Given: <material starting condition>
-When: <completed user action or state transition>
-Then: <one measurable end state; not “improve”, “better”, or “works correctly”>
-Positive scenario: <representative successful path and expected result>
-Negative scenario: <invalid, rejected, or failure path and safe expected result>
-Edge case: <boundary, empty, extreme, compatibility, or concurrent case and expected result; `not applicable` needs an evidence-based reason>
 
-## Verification surface
-Evidence: <exact test, benchmark, report, artifact, command output, or source material>
-Given: <the evidence surface proves this outcome rather than a proxy>
-When: <a fresh check observes the result>
-Then: Automated proof: `<exact command>` exits 0 and reports <pass signal>; Manual proof: <specific expected observation>, when automation cannot establish the criterion.
-Positive scenario: <normal evidence input and exact passing signal>
-Negative scenario: <broken, invalid, or missing condition and exact failing/safe signal>
-Edge case: <threshold, partial-evidence, or flaky-risk case and proof handling; `not applicable` needs an evidence-based reason>
+- **Desired end state:** <one observable result the user needs>
+- **Acceptance and proof:** <cumulative measurable result, exact command, and pass signal>
+- **Constraints:** <material preservation requirements and allowed boundaries>
+- **Stop:** <finish when the result and proof pass; otherwise name the blocker or decision needed>
+- **Details (optional):** <stable path to supporting contract or plan; navigation only>
 
-## Constraints
-Constraints: <what must not regress, including unrelated refactors, dependencies, interfaces, or data>
-Preserve: <each behavior, compatibility promise, security property, or regression check>
-Given: <the named preservation requirements are the baseline>
-When: <Codex performs authorized work>
-Then: <each requirement remains true, with its material evidence>
-Positive scenario: <expected preservation observation after the intended change>
-Negative scenario: <prohibited regression and the detecting check/observation>
-Edge case: <version, migration, permission, performance, or compatibility boundary and preserved result; `not applicable` needs an evidence-based reason>
+`Details` is navigation only; it cannot replace acceptance or become lifecycle authority.
 
-## Boundaries
-Allowed: <included paths, tools, data, repositories, and external resources; repository-local is the default>
-Forbidden: <excluded paths, external systems, credentials, data, repositories, or actions>
-Given: <the allowed resources are sufficient for the approved goal>
-When: <Codex investigates, changes, or verifies>
-Then: <only Allowed resources are used; request approval before widening the boundary>
-Positive scenario: <normal in-bound operation and allowed resource>
-Negative scenario: <prohibited resource/action and required refusal or escalation>
-Edge case: <generated file, transitive tool, credential-adjacent input, or shared resource handling; `not applicable` needs an evidence-based reason>
+Use one native Codex goal for the complete outcome when the work benefits from ongoing tracking.
+Do not create one for a direct one-shot edit with no useful verification boundary. Keep its text
+outcome-focused; do not prescribe implementation steps unless sequence is a genuine dependency,
+safety rule, or user requirement. For a full plan, derive parent acceptance from the frozen `objective_acceptance`.
+Child completion cannot complete the parent. The persisted contract holds
+material detail that does not fit the native goal. Native goal tracking is not lifecycle authority.
 
-## Iteration policy
-Given: <an attempt has produced evidence or a failed check>
-When: <selecting the next action>
-Then: <record hypothesis/action, change, and result; choose the next lowest-risk, highest-evidence action; never retry blindly>
-Positive scenario: <new evidence identifies a safe next experiment>
-Negative scenario: <same failure without a new diagnosis: stop/reassess, do not retry>
-Edge case: <conflicting, incomplete, noisy, or non-reproducible evidence and disambiguating action; `not applicable` needs an evidence-based reason>
+If asked to author a goal, inspect the session, repository guidance, working tree, and verification
+surface first. Ask only when a material outcome, proof, preservation requirement, boundary, or stop
+condition remains unclear. If intent is clear from the request and repository, do not ask again.
+Surface exact commands, exits, and relevant output because a native goal evaluator does not run
+verification. For coordinated work, record checkpoints only when they help review or resumption; a
+status update names current activity, whether work remains on track, and the next meaningful gate.
 
-## Blocked stop condition
-Given: <no defensible path remains under the approved evidence, scope, resources, or enforced limit>
-When: <the blocked condition is established>
-Then: <do not claim success; report attempted paths, evidence gathered, blocker, and the specific input, access, or decision that unlocks progress>
-Positive scenario: <an unavailable required surface remains after all approved in-bound paths are exhausted, so provide the complete blocked handoff>
-Negative scenario: <a defensible next investigation remains, so continue rather than declare the goal blocked>
-Edge case: <budget limit, partial proof, unavailable verifier, or reversible workaround and correct incomplete/escalation result; `not applicable` needs an evidence-based reason>
-
-Document: <focused documentation to update, or not applicable with a reason>
-Details (optional): `<stable workspace-relative path to the persisted contract or frozen plan>`
-Checkpoint: <one sentence with current phase, exact evidence observed, next gate, and blocker/decision>
-Stop when: <Outcome, Verification surface, Constraints, Boundaries, and Iteration policy Then results plus every required proof pass>, OR <the Blocked stop condition is evidenced and its complete non-success handoff is reported>
-```
-
-Outcome, Verification surface, Constraints, Boundaries, and Iteration policy `Then` criteria are
-cumulative and parent-level. The Blocked stop condition is mutually exclusive: it never contributes
-to native completion, but governs the complete non-success handoff when its trigger is evidenced.
-Each section also names distinct positive, negative, and edge scenarios; `not applicable` is permitted
-only with an evidence-based reason. Native completion requires evidence for all success criteria; it
-does not mean implementation began, a subset passes, or child slices are complete. For a full plan,
-derive these criteria from the frozen `objective_acceptance`. State concrete outputs, access decisions, files, responses, or other observable
-signals; never use vague criteria such as “works correctly.” `Details` is navigation only: it may
-explain a criterion, but never replace one, redefine scope, or become lifecycle authority. Keep implementation steps,
-alternatives, per-slice checks, and lifecycle receipts in the contract or protected plan rather
-than the native goal. Do not create a native goal for a direct one-shot edit with no useful
-verification boundary.
-
-Use literal paths and commands. Do not delete, skip, weaken, narrow, or rewrite tests or other
-verification surfaces to make the goal pass; do not refactor unrelated code or add dependencies.
-Do not create a new ADR or decision record without human approval. If a product decision, absolute
-target, irreversible/external action, new dependency/ADR, or objective change is required, pause
-and ask before proceeding.
-
-A child handoff can never complete the parent; native completion is rejected while the parent rollup is incomplete.
-
-For coordinated or multi-turn work, the native `Checkpoint` sentence is only a summary. Persist
-the checkpoint's phase, evidence, next gate, and blocker in the `Details` target or frozen
-contract before reporting it; the native goal remains navigation and completion evidence, not the
-durable lifecycle authority.
-
-If the host exposes an enforceable budget and it is reached, the goal is incomplete—not success and
-not a resolved blocker. Stop substantive work and report the progress, evidence, blocker, and next
-useful step. Do not invent a budget or present a time/cost estimate as an enforced limit.
-
-For `research_design`, keep the persisted contract's research evidence ledger: one claim per row,
-its exact source or evidence surface, support status (`confirmed`, `approximate`, `support-only`,
-or `blocked`), and remaining uncertainty. Do not elevate approximate or support-only evidence to
-confirmation.
-
-Sources: [Codex slash commands](https://learn.chatgpt.com/docs/reference/slash-commands),
-[Codex goals](https://learn.chatgpt.com/use-cases/follow-goals), and
-[Codex hooks documentation](https://learn.chatgpt.com/docs/hooks).
+Use literal paths and commands. Do not delete, skip, weaken, narrow, or rewrite verification to pass;
+do not refactor unrelated code or add dependencies unless the authorized outcome requires it. Do not
+create a new ADR or decision record without approval. Ask before a product decision, absolute target,
+irreversible/external action, new dependency/ADR, or objective change.
