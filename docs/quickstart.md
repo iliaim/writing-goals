@@ -71,22 +71,16 @@ packet is shown to you; a failed or stale challenge returns the plan for revisio
 
 ## Check the result
 
-A well-formed contract names:
+For multi-turn interactive work, keep the contract concise and include what this request needs:
+the outcome, useful proof, material limits, and the evidence that completes the work or requires a
+human handoff. Add read-first sources, documentation impact, alternatives, and checkpoints when they
+help someone make, review, or resume the work. Record the exact check and observed result when a
+relevant check runs; explain when it cannot run. Given/When/Then and positive, negative, or edge
+scenarios are optional formats for distinct acceptance conditions or risks, not required fields for
+every goal. A direct one-shot edit that needs no coordination does not need a persisted contract.
 
-1. one observable outcome;
-2. the exact sources to read first;
-3. explicit non-goals and constraints;
-4. an exact, copy-pasteable acceptance command;
-5. the specific exit code, string, or number that means success;
-6. paths that may and may not change;
-7. a documentation-impact decision;
-8. a terminal success stop, human-needed stop, and no-progress rule;
-9. inherited repository checks;
-10. observed exit/result evidence, with full output retained or linked when useful; and
-11. checkpoint evidence for coordinated or multi-turn work.
-
-If any of these are missing, revise the contract before running it.
-
+Use the full protected plan only for unattended execution or genuinely independent executable
+multi-slice work. Its approval, challenge, preflight, and host-control requirements remain in force.
 For a full-plan review packet, use the installed `assets/render-planning-receipt.sh` to record the
 separate challenger result, then run `assets/validate-review-packet.sh`. Do not present the packet
 until that command exits 0 and reports the exact plan digest.

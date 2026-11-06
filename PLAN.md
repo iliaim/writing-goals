@@ -14,26 +14,28 @@ The repository supplies one platform-neutral method for writing bounded, verifia
 small Claude Code and Codex adapters. It deliberately improves verification and resumability
 without becoming an orchestration framework.
 
-The canonical flow is:
+The ordinary interactive flow is:
 
 1. triage whether a goal is useful;
 2. investigate the real repository and classify MUST-ASK versus derivable facts;
-3. author one observable slice with exact acceptance evidence and complete stop rules;
-4. add a deterministic lifecycle gate for unattended work;
-5. decompose only an approved large specification;
-6. apply autonomy according to blast radius and explicit authority.
+3. author a concise outcome with useful proof, material limits, and a completion or human-stop
+   condition;
+4. verify proportionately and record the observed result.
+
+Use the full protected-plan workflow only for unattended execution or genuinely independent
+executable slices. It retains deterministic lifecycle gates, approval, protected state, and fresh
+verification.
 
 `shared/method.md` owns that policy. Platform adapters own only invocation, trust, and hook
 mechanics.
 
 ## As-built decisions
 
-- Native Codex and Claude goals use six independently specified sections—Outcome, Verification
-  surface, Constraints, Boundaries, Iteration policy, and Blocked stop condition—with
-  Given/When/Then plus separate positive, negative, and edge scenarios in each. This keeps
-  evidence, preservation, authority, iteration, and stop semantics distinct instead of allowing a
-  generic objective to merge them into one uncheckable sentence. The first five sections are
-  cumulative success criteria; the blocked section governs only an evidenced, non-success handoff.
+- Native Codex and Claude goals use a concise lightweight contract for ordinary interactive work:
+  outcome, useful proof, material limits, completion and stop, relevant context, and observed result.
+  Scenario formats and planning details are included only when they clarify distinct acceptance
+  conditions, risk, review, or resumption. Full protected plans remain limited to unattended work or
+  genuinely independent executable slices.
 - Goal authoring resolves material ambiguity in plain English before a goal is set, but does not
   re-ask when user intent and the investigated repository context already make the contract clear.
   Static contract checks and protected quality fixtures cover the prompt shape; live model behavior
@@ -53,7 +55,7 @@ mechanics.
 | Chaining | Protected host-owned sequential workflow | Checkpointed slices continue only in frozen order |
 | Dependencies | Bash, `jq`, and a SHA-256 utility | Keeps the implementation portable and auditable |
 | Public documentation | Outcome-led README with focused quick-start, example, and security guides | Gives users a first result without duplicating canonical policy |
-| Goal contract | Agent-facing contracts require read-first sources, explicit constraints, documentation impact, cumulative acceptance, checkpoints, qualified slice validation, pre-freeze challenge evidence, and terminal stops | Keeps the contract executable for agents while preserving the lightweight/full-tier boundary |
+| Goal contract | Ordinary interactive contracts record the outcome, useful proof, material limits, and completion or human-stop evidence; supporting context and checkpoints are conditional | Keeps the normal contract concise while preserving protected controls for the full tier |
 | Maintainer evaluation | Unshipped profile-driven benchmark harness with a Codex adapter | Enables repeatable local comparisons without making the plugin an orchestration runtime |
 | License | MIT, copyright 2026 iliaim | Enables broad reuse with a short, standard notice obligation |
 | Community health | Repository-specific security, support, conduct, contribution, issue, and PR policies | Makes reporting and review expectations explicit |
