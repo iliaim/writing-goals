@@ -64,10 +64,16 @@ repository for the exact acceptance command, keep existing CI green, record the 
 and pass signal, and escalate if the same check fails twice without progress.
 ```
 
-Review the resulting contract before execution. Product scope, irreversible choices, and absolute
-targets must come from you; repository paths and commands should come from investigation. For any
-non-trivial coordinated plan, the challenger must review the exact revision before the review
-packet is shown to you; a failed or stale challenge returns the plan for revision.
+Keep product scope, irreversible choices, and absolute targets grounded in your instructions; derive
+repository paths and commands from investigation.
+
+Clear, already-authorized interactive work can proceed without another approval round trip.
+Ask for a decision when a material outcome, scope, acceptance, ownership, or risk is unresolved, when
+you ask for review, or before an irreversible or external action.
+
+For unattended execution or genuinely independent executable multi-slice work, use a full protected
+plan. The challenger reviews the exact plan revision before the review packet is shown. A missing,
+stale, or failed challenge returns the plan for revision.
 
 ## Check the result
 

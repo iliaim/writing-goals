@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # writing-goals — as-built record
 
-This file records the implemented design as of 2026-08-03. It is a decision and compatibility
+This file records the implemented design as of 2026-11-06. It is a decision and compatibility
 record, not a promise of future work and not a replacement for the executable contracts in
 `tests/`.
 

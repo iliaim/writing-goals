@@ -359,6 +359,11 @@ assert_file_contains "$REPO_DIR/shared/planning-recipe.md" 'genuinely independen
 assert_file_contains "$template" 'genuinely independent multi-slice' 'lightweight template qualifies the full-tier multi-slice threshold'
 assert_file_contains "$method" 'genuinely independent executable slices' 'canonical method qualifies the full-tier multi-slice threshold'
 assert_file_contains "$REPO_DIR/docs/quickstart.md" 'genuinely independent executable multi-slice' 'quick start qualifies the full-tier multi-slice threshold'
+first_request="$(sed -n '/^## Make a first request$/,/^## Check the result$/p' "$REPO_DIR/docs/quickstart.md")"
+assert_contains "$first_request" 'Clear, already-authorized interactive work can proceed without another approval round trip' 'quick start allows clear authorized interactive work to proceed'
+assert_contains "$first_request" 'Ask for a decision when a material outcome' 'quick start reserves questions for material decisions'
+assert_not_contains "$first_request" 'Review the resulting contract before execution|For any non-trivial coordinated plan' 'quick start does not add an interactive approval step or over-trigger full planning'
+assert_contains "$first_request" 'challenger reviews the exact plan revision' 'quick start keeps exact-revision challenge on full plans'
 quickstart_contract="$(sed -n '/^## Check the result$/,/^## /p' "$REPO_DIR/docs/quickstart.md" | sed '$d')"
 assert_contains "$quickstart_contract" 'outcome, useful proof, material limits' 'quick start describes the concise interactive contract'
 assert_contains "$quickstart_contract" 'help someone make, review, or resume' 'quick start makes supporting context conditional'
