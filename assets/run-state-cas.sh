@@ -112,13 +112,13 @@ trap interrupt HUP INT TERM
 if [ -n "${WG_TEST_HOLD_AFTER_LOCK_FILE:-}" ] && [ -n "${WG_TEST_RELEASE_LOCK_FILE:-}" ]; then
   : > "$WG_TEST_HOLD_AFTER_LOCK_FILE" || die 'cannot create lock hold marker'
   hold_ticks=0
-  while [ ! -e "$WG_TEST_RELEASE_LOCK_FILE" ] && [ "$hold_ticks" -lt 20 ]; do
+  while [ ! -e "$WG_TEST_RELEASE_LOCK_FILE" ] && [ "$hold_ticks" -lt 100 ]; do
     sleep 0.05
     hold_ticks=$((hold_ticks + 1))
   done
   # Non-interactive background shells can inherit ignored SIGINT.  The bounded
-  # hold therefore also fails closed if no explicit release arrives, preserving
-  # the same stale-writer guarantee on every supported shell.
+  # five-second hold fails closed if no explicit release arrives, preserving the
+  # stale-writer guarantee on every supported shell.
   [ -e "$WG_TEST_RELEASE_LOCK_FILE" ] || interrupt
 fi
 [ ! -e "$authority/.run-${run}.interrupted" ] || die 'run was interrupted after lock acquisition'

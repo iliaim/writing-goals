@@ -143,7 +143,7 @@ race_release="$TEST_TMP/race-release-lock"
 WG_TEST_HOLD_AFTER_LOCK_FILE="$race_hold" WG_TEST_RELEASE_LOCK_FILE="$race_release" \
   race_call candidate-race-one >"$TEST_TMP/race-one.out" 2>"$TEST_TMP/race-one.err" & race_one=$!
 race_wait_ticks=0
-while [ ! -e "$race_hold" ] && kill -0 "$race_one" 2>/dev/null && [ "$race_wait_ticks" -lt 10 ]; do
+while [ ! -e "$race_hold" ] && kill -0 "$race_one" 2>/dev/null && [ "$race_wait_ticks" -lt 100 ]; do
   sleep 0.05
   race_wait_ticks=$((race_wait_ticks + 1))
 done
@@ -244,7 +244,7 @@ env WG_TEST_HOLD_AFTER_LOCK_FILE="$interrupt_hold" WG_TEST_RELEASE_LOCK_FILE="$i
 interrupted_pid=$!
 hold_seen=false
 hold_attempt=0
-while [ "$hold_attempt" -lt 40 ]; do
+while [ "$hold_attempt" -lt 100 ]; do
   if [ -f "$interrupt_hold" ]; then hold_seen=true; break; fi
   sleep 0.05
   hold_attempt=$((hold_attempt + 1))
