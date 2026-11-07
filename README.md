@@ -146,7 +146,9 @@ request.
 > This repository is not a sandbox, general scheduler, autonomous DAG runner, or substitute for
 > product decisions. Its Codex adapter includes one bounded foreground continuation supervisor for
 > an already-approved protected run; it does not install a daemon, cron service, or recovery
-> service. The host remains responsible for the sandbox, protected authority, and restart handling.
+> service. That shipped supervisor currently requires macOS `sandbox-exec`; Linux hosts need their
+> own verified continuation supervisor and OS sandbox. The host remains responsible for the
+> sandbox, protected authority, and restart handling. See the [security model](docs/security-model.md).
 
 ## The delivery path
 
@@ -184,6 +186,7 @@ plan and evidence artifacts are untrusted and cannot become lifecycle authority.
 | Non-interactive entrypoint | `claude -p` | `codex exec` |
 | Project Stop-hook location | `.claude/settings.json` | `.codex/hooks.json` or `.codex/config.toml` |
 | Repository root supplied by | `CLAUDE_PROJECT_DIR` | Hook input `cwd` |
+| Protected foreground continuation | Not shipped | macOS only (`sandbox-exec`) |
 | Shipped adapter | [`claude/SKILL.md`](claude/SKILL.md) | [`codex/SKILL.md`](codex/SKILL.md) |
 
 Platform hook contracts change over time. Adapter-specific claims cite current official
@@ -214,11 +217,12 @@ selection, not only `all`.
 <details>
 <summary><b>Install targets, collision rules, update, and local refresh</b></summary>
 
-Claude is installed at `~/.claude/skills/writing-goals`; Codex at
-`${CODEX_HOME:-$HOME/.codex}/skills/writing-goals`. A normal install refuses an occupied target
-unless it is an identical, symlink-free copy from that bundle; it never provides a force-overwrite
-mode. `all` preflights every target before changing any of them and restores prior states if a
-handled installation command fails.
+Claude installs its skill under `~/.claude/skills/writing-goals` and namespaced role files under
+`~/.claude/agents/`; Codex installs its skill under `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals`
+and role files under `${CODEX_HOME:-$HOME/.codex}/agents/`. A normal install refuses an occupied
+target unless it is an identical, symlink-free copy from that bundle; it never provides a
+force-overwrite mode. `all` preflights every target before changing any of them and restores prior
+states if a handled installation command fails.
 
 For a routine local refresh of both platforms, run:
 
@@ -234,7 +238,8 @@ bash scripts/refresh-local.sh --status
 bash scripts/refresh-local.sh --check-updates
 ```
 
-`--status` is offline and shows the source plus installed Claude/Codex version and revision.
+`--status` is offline and shows the source, installed Claude/Codex version and revision, and
+whether each installed role definition matches the checkout.
 `--check-updates` explicitly contacts the configured Git upstream and reports whether the source is
 behind, ahead, current, or diverged; it never pulls or installs. The update command remains an
 explicit human-controlled Git action. The refresh command then runs the

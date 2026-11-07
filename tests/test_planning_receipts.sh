@@ -51,6 +51,9 @@ for role_file in "$roles"/writing-goals-{planner,challenger,reviewer}.md; do
   assert_file_contains "$role_file" '(canonical plan|shared/planning-recipe)' 'G14_ROLE_PROMPTS_REFERENCE_CANONICAL_POLICY: role prompt references canonical policy'
   assert_not_contains "$(cat "$role_file")" 'task_class:|execution_recipe:|stop_rules:' 'G14_ROLE_PROMPTS_REFERENCE_CANONICAL_POLICY: role prompt does not copy plan policy'
 done
+for role_file in "$REPO_DIR/claude/agents"/writing-goals-*.md; do
+  assert_file_contains "$role_file" '~/.claude/skills/writing-goals/shared/planning-recipe\.md' 'G14_CLAUDE_ROLE_POLICY_PATH: user-level agent points to the installed shared policy'
+done
 assert_not_contains "$(cat "$capsule" "$receipt")" '(approve|select|dispatch).*(automatically|automated)|(automatically|automated).*(approve|select|dispatch)' 'G14_NO_AUTOMATED_SEMANTIC_APPROVAL: renderers never automate approval or dispatch'
 
 for case_name in duplicate-plan copied-policy automated-approval generated-dispatch; do

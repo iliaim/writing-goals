@@ -103,7 +103,8 @@ For code changes, prefer the smallest maintainable change that achieves the requ
 fits the surrounding code. Consider portability, scalability, modularity, compatibility,
 accessibility, security, performance, and other quality properties only when the changed surface or
 user requirement makes them relevant. Turn a material property into observable acceptance; do not
-add a universal quality checklist.
+add a universal quality checklist. Future-proofing means keeping likely changes inexpensive to
+accommodate, not building extension points for hypothetical needs.
 
 Use Given/When/Then or positive, negative, and edge scenarios when they clarify a distinct outcome,
 false-pass risk, compatibility boundary, or safe stop. They are optional formats, not required

@@ -29,7 +29,7 @@ assert_file_contains "$second/MANIFEST.sha256" '^[0-9a-f]{64}  ' 'second bundle 
 run_command diff -ru "$first" "$second"
 assert_success 'G09 independently built bundles are byte-for-byte deterministic'
 
-for required in claude/SKILL.md codex/SKILL.md shared/method.md shared/release-info.env assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh install.sh MANIFEST.sha256; do
+for required in claude/SKILL.md claude/agents/writing-goals-planner.md codex/SKILL.md shared/method.md shared/sha256.sh codex/shared/sha256.sh shared/release-info.env assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh install.sh MANIFEST.sha256; do
   TEST_COUNT=$((TEST_COUNT + 1))
   if [ -f "$first/$required" ]; then
     pass "bundle includes $required"

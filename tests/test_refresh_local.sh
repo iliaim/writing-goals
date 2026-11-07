@@ -32,6 +32,7 @@ run_command env HOME="$status_home" CODEX_HOME="$status_home/.codex" bash "$refr
 assert_success 'G09_VERSION_STATUS: offline status succeeds without installed copies'
 assert_contains "$(cat "$RUN_OUT")" '^Source: version 0\.1\.0 revision [0-9a-f]{40}$' 'G09_VERSION_STATUS: status identifies the source version and revision'
 assert_contains "$(cat "$RUN_OUT")" '^Claude: not installed$' 'G09_VERSION_STATUS: status reports a missing Claude install'
+assert_contains "$(cat "$RUN_OUT")" '^Claude agents: differs from source \(missing or linked: planner, challenger, oracle-author, maker, verifier, reviewer, publisher; changed: none\)$' 'G09_VERSION_STATUS: status detects missing Claude roles'
 assert_contains "$(cat "$RUN_OUT")" '^Codex: not installed$' 'G09_VERSION_STATUS: status reports a missing Codex install'
 
 run_command bash "$refresh"
@@ -41,6 +42,7 @@ assert_contains "$(cat "$RUN_ERR")" 'explicit --install' 'G09_SAFE_REFRESH: refu
 assert_file_contains "$refresh" 'bash tests/run\.sh' 'G09_SAFE_REFRESH: refresh verifies the source before installation'
 assert_file_contains "$refresh" 'scripts/build-bundles\.sh' 'G09_SAFE_REFRESH: refresh installs a self-contained bundle'
 assert_file_contains "$refresh" '\.archive/writing-goals' 'G09_SAFE_REFRESH: refresh preserves replaced targets in the repository archive'
+assert_file_contains "$refresh" 'claude-agents/writing-goals-' 'G09_SAFE_REFRESH: refresh backs up the installed Claude roles'
 assert_file_contains "$REPO_DIR/.gitignore" '^/dist/$' 'G09_SAFE_REFRESH: generated refresh bundles do not leave the source checkout dirty'
 assert_file_contains "$REPO_DIR/.gitignore" '^/\.archive/$' 'G09_SAFE_REFRESH: local backup archives do not dirty the source checkout'
 
@@ -63,7 +65,9 @@ assert_success 'G09_VERSION_STATUS: isolated refresh source commits a synthetic 
 run_command git -C "$refresh_source" branch -M refresh-test
 assert_success 'G09_VERSION_STATUS: isolated refresh source has a shallow-safe dedicated test branch'
 cp "$REPO_DIR/VERSION" "$refresh_source/VERSION"
+cp "$REPO_DIR/install.sh" "$refresh_source/install.sh"
 cp "$REPO_DIR/scripts/build-bundles.sh" "$refresh_source/scripts/build-bundles.sh"
+cp "$REPO_DIR/shared/sha256.sh" "$refresh_source/shared/sha256.sh"
 cp "$REPO_DIR/scripts/refresh-local.sh" "$refresh_source/scripts/refresh-local.sh"
 cp "$REPO_DIR/scripts/render-planning-receipt.sh" "$refresh_source/scripts/render-planning-receipt.sh"
 cp "$REPO_DIR/scripts/validate-review-packet.sh" "$refresh_source/scripts/validate-review-packet.sh"
@@ -76,7 +80,7 @@ chmod +x "$refresh_source/scripts/build-bundles.sh" "$refresh_source/scripts/ref
   "$refresh_source/scripts/review-impact.sh" "$refresh_source/scripts/preflight-verification-commands.sh" \
   "$refresh_source/scripts/render-scoped-review-receipt.sh" "$refresh_source/scripts/validate-scoped-review.sh"
 refresh_suite_marker="$TEST_TMP/refresh-suite.marker"
-printf '%s\n' '#!/usr/bin/env bash' 'set -eu' '[ -n "${WG_REFRESH_SUITE_MARKER:-}" ]' 'if [ "${WG_REFRESH_EXPECT_EMPTY_TARGETS:-}" = 1 ]; then' '  [ ! -e "$HOME/.claude/skills/writing-goals" ]' '  [ ! -e "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals" ]' 'fi' ': > "$WG_REFRESH_SUITE_MARKER"' > "$refresh_source/tests/run.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'set -eu' '[ -n "${WG_REFRESH_SUITE_MARKER:-}" ]' 'if [ "${WG_REFRESH_EXPECT_EMPTY_TARGETS:-}" = 1 ]; then' '  [ ! -e "$HOME/.claude/skills/writing-goals" ]' '  [ ! -e "$HOME/.claude/agents/writing-goals-planner.md" ]' '  [ ! -e "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals" ]' 'fi' ': > "$WG_REFRESH_SUITE_MARKER"' > "$refresh_source/tests/run.sh"
 chmod +x "$refresh_source/tests/run.sh"
 
 # Make the status assertion hermetic. The synthetic committed baseline avoids
@@ -87,7 +91,7 @@ run_command git init --bare --quiet "$refresh_remote"
 assert_success 'G09_VERSION_STATUS: local test remote is available'
 run_command git -C "$refresh_source" push --quiet "$refresh_remote" 'HEAD:refs/heads/main'
 assert_success 'G09_VERSION_STATUS: local test remote has the fixture predecessor'
-run_command git -C "$refresh_source" add VERSION scripts/build-bundles.sh scripts/refresh-local.sh scripts/render-planning-receipt.sh scripts/validate-review-packet.sh scripts/review-impact.sh scripts/preflight-verification-commands.sh scripts/render-scoped-review-receipt.sh scripts/validate-scoped-review.sh tests/run.sh
+run_command git -C "$refresh_source" add VERSION install.sh shared/sha256.sh scripts/build-bundles.sh scripts/refresh-local.sh scripts/render-planning-receipt.sh scripts/validate-review-packet.sh scripts/review-impact.sh scripts/preflight-verification-commands.sh scripts/render-scoped-review-receipt.sh scripts/validate-scoped-review.sh tests/run.sh
 assert_success 'G09_SAFE_REFRESH: clone stages its sequence-checking suite stub'
 run_command git -C "$refresh_source" -c user.name='writing-goals test' -c user.email='test@example.invalid' commit -qm 'test: add refresh suite stub'
 assert_success 'G09_SAFE_REFRESH: clone is clean before refresh'
@@ -117,10 +121,28 @@ assert_copy_tree "$refresh_home/.claude/skills/writing-goals" 'G09_SAFE_REFRESH:
 assert_copy_tree "$refresh_home/.codex/skills/writing-goals" 'G09_SAFE_REFRESH: refreshed Codex target is a real copy'
 assert_file_contains "$refresh_home/.claude/skills/writing-goals/shared/release-info.env" '^version=0\.1\.0$' 'G09_VERSION_STATUS: Claude install retains release metadata'
 assert_file_contains "$refresh_home/.codex/skills/writing-goals/shared/release-info.env" '^version=0\.1\.0$' 'G09_VERSION_STATUS: Codex install retains release metadata'
+for role in $roles; do
+  TEST_COUNT=$((TEST_COUNT + 1))
+  if [ -f "$refresh_home/.claude/agents/writing-goals-$role.md" ] && [ ! -L "$refresh_home/.claude/agents/writing-goals-$role.md" ]; then
+    pass "G09_SAFE_REFRESH: refreshed Claude $role agent is a real copy"
+  else
+    fail "G09_SAFE_REFRESH: refreshed Claude $role agent is missing or linked"
+  fi
+done
 run_command env HOME="$refresh_home" CODEX_HOME="$refresh_home/.codex" bash "$refresh_script" --status
 assert_success 'G09_VERSION_STATUS: status succeeds after installation'
 assert_contains "$(cat "$RUN_OUT")" '^Claude: version 0\.1\.0 revision [0-9a-f]{40} \(matches source\)$' 'G09_VERSION_STATUS: Claude status matches the source copy'
 assert_contains "$(cat "$RUN_OUT")" '^Codex: version 0\.1\.0 revision [0-9a-f]{40} \(matches source\)$' 'G09_VERSION_STATUS: Codex status matches the source copy'
+assert_contains "$(cat "$RUN_OUT")" '^Claude agents: matches source$' 'G09_VERSION_STATUS: Claude role status matches the source copy'
+assert_contains "$(cat "$RUN_OUT")" '^Codex agents: matches source$' 'G09_VERSION_STATUS: Codex role status matches the source copy'
+rm "$refresh_home/.claude/agents/writing-goals-maker.md"
+printf '%s\n' 'modified for status test' >> "$refresh_home/.codex/agents/writing-goals-maker.toml"
+run_command env HOME="$refresh_home" CODEX_HOME="$refresh_home/.codex" bash "$refresh_script" --status
+assert_success 'G09_VERSION_STATUS: status reports role drift without failing'
+assert_contains "$(cat "$RUN_OUT")" '^Claude agents: differs from source \(missing or linked: maker; changed: none\)$' 'G09_VERSION_STATUS: status detects a missing Claude role'
+assert_contains "$(cat "$RUN_OUT")" '^Codex agents: differs from source \(missing or linked: none; changed: maker\)$' 'G09_VERSION_STATUS: status detects a changed Codex role'
+cp "$REPO_DIR/claude/agents/writing-goals-maker.md" "$refresh_home/.claude/agents/writing-goals-maker.md"
+cp "$REPO_DIR/codex/agents/writing-goals-maker.toml" "$refresh_home/.codex/agents/writing-goals-maker.toml"
 run_command env HOME="$refresh_home" CODEX_HOME="$refresh_home/.codex" bash "$refresh_script" --check-updates
 assert_success 'G09_VERSION_STATUS: explicit upstream check succeeds against the local test remote'
 assert_contains "$(cat "$RUN_OUT")" '^Upstream: local checkout is ahead by [1-9][0-9]* commit\(s\); no update to install\.$' 'G09_VERSION_STATUS: upstream check distinguishes a local commit from an available update'
@@ -143,13 +165,23 @@ run_command env HOME="$refresh_home" CODEX_HOME="$refresh_home/.codex" WG_REFRES
 assert_success 'G09_SAFE_REFRESH: existing temporary targets refresh successfully'
 success_backup_root="$(sed -n 's/^Backup: //p' "$RUN_OUT")"
 TEST_COUNT=$((TEST_COUNT + 1))
-if [ -n "$success_backup_root" ] && [ -d "$success_backup_root/claude-writing-goals" ] && [ -d "$success_backup_root/codex-writing-goals" ] && [ -d "$success_backup_root/codex-agents" ]; then
+if [ -n "$success_backup_root" ] && [ -d "$success_backup_root/claude-writing-goals" ] && [ -d "$success_backup_root/claude-agents" ] && [ -d "$success_backup_root/codex-writing-goals" ] && [ -d "$success_backup_root/codex-agents" ]; then
   pass 'G09_SAFE_REFRESH: successful refresh preserves exact targets in a timestamped backup'
 else
   fail 'G09_SAFE_REFRESH: successful refresh preserves exact targets in a timestamped backup'
 fi
+TEST_COUNT=$((TEST_COUNT + 1))
+if ls -ld "$success_backup_root" | awk 'substr($1, 5, 6) == "------" { found=1 } END { exit !found }'; then
+  pass 'G09_PRIVACY: refresh backup root is not accessible to group or other users'
+else
+  fail 'G09_PRIVACY: refresh backup root is not accessible to group or other users'
+fi
 run_command diff -ru "$previous/.claude/skills/writing-goals" "$success_backup_root/claude-writing-goals"
 assert_success 'G09_SAFE_REFRESH: successful refresh backup preserves the Claude preimage'
+for role in $roles; do
+  run_command diff -u "$previous/.claude/agents/writing-goals-$role.md" "$success_backup_root/claude-agents/writing-goals-$role.md"
+  assert_success "G09_SAFE_REFRESH: successful refresh backup preserves the Claude $role agent preimage"
+done
 run_command diff -ru "$previous/.codex/skills/writing-goals" "$success_backup_root/codex-writing-goals"
 assert_success 'G09_SAFE_REFRESH: successful refresh backup preserves the Codex preimage'
 for role in $roles; do

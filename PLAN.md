@@ -66,7 +66,7 @@ mechanics.
 |---|---|---|---|
 | Skill invocation | `/writing-goals` | `$writing-goals`, `/skills`, or description match | Adapter-specific |
 | Install target | `~/.claude/skills/writing-goals` | `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals` | Bundle-local `install.sh all` preflights both and compensates handled failures |
-| Installed shape | Symlink-free copy tree | Symlink-free copy tree plus namespaced role files | Re-running an identical bundle layout is idempotent |
+| Installed shape | Symlink-free skill copy plus namespaced role files in `~/.claude/agents/` | Symlink-free copy tree plus namespaced role files | Re-running an identical bundle layout is idempotent; unrelated agents are preserved |
 | Project hook file | `.claude/settings.json` | `.codex/hooks.json` or platform-supported config | User reviews and trusts hook source |
 | Repository root | `CLAUDE_PROJECT_DIR` | Hook input `cwd` | Missing or invalid root fails closed |
 | Retry signal | `{"decision":"block","reason":"..."}` | Same | Clean exit with no JSON is green |
@@ -139,6 +139,10 @@ local audit workspaces are intentionally ignored and are not evidence artifacts.
   because state is session-keyed. Sandbox permissions must protect both surface and gate state.
 - Platform hook contracts can change. Update the adapter, its official source link, and contract
   tests together.
+- The shipped Codex protected foreground continuation currently requires macOS `sandbox-exec`;
+  Linux hosts need an independently verified supervisor and OS sandbox for that workflow.
+- The command preflight helper validates an argv manifest but does not compare it to a frozen plan.
+  A host must derive and bind that manifest before treating preflight as a hard gate.
 - Native goal commands and availability can change. Treat them as optional adapter capabilities;
   re-check the official source and preserve the custom protected workflow as the fallback and
   lifecycle authority.

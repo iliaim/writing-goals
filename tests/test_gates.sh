@@ -49,9 +49,9 @@ surface_digest() {
     cd "$root" || return 1
     for file in $surface; do
       [ -f "$file" ] || return 1
-      digest="$(shasum -a 256 "$file" | awk '{print $1}')" || return 1
+      digest="$(wg_sha256_file "$file")" || return 1
       printf '%s:%s\n' "$file" "$digest"
-    done | LC_ALL=C sort | shasum -a 256 | awk '{print $1}'
+    done | LC_ALL=C sort | wg_sha256_stdin
   )
 }
 

@@ -2,6 +2,7 @@
 # Validate the small repository-owned OKF surface. This command is deliberately
 # non-mutating and dependency-free so it can run in a fresh host checkout.
 set -u
+. "$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)/shared/sha256.sh"
 
 fail() {
   printf 'ERROR: %s\n' "$*" >&2
@@ -68,7 +69,7 @@ validate_manifest() {
   expected="$(jq -r '.objective_snapshot.frozen_sha256 // empty' "$manifest" 2>/dev/null)"
   [ "$state" = frozen_approved ] || { fail "$manifest: plan revision is not frozen_approved"; return; }
   [ -f "$objective" ] || { fail "$manifest: objective snapshot is missing"; return; }
-  actual="$(shasum -a 256 "$objective" | awk '{print $1}')"
+  actual="$(wg_sha256_file "$objective")"
   [ "$expected" = "$actual" ] || { fail "$manifest: objective snapshot digest mismatch"; return; }
   payload_expected="$(jq -r '.plan_payload.frozen_sha256 // empty' "$manifest" 2>/dev/null)"
   [ -n "$payload_expected" ] || { fail "$manifest: frozen plan payload digest is missing"; return; }
@@ -82,7 +83,7 @@ validate_manifest() {
       emit_u64 "$content_bytes"
       cat "$content"
     done
-  } | shasum -a 256 | awk '{print $1}')"
+  } | wg_sha256_stdin)"
   [ "$payload_expected" = "$payload_actual" ] || { fail "$manifest: plan payload digest mismatch"; return; }
   for goal in "$plan_root"/goals/*.md; do
     [ -f "$goal" ] || continue

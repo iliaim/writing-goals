@@ -83,6 +83,11 @@ is only a minimum macOS profile: the host must still scope workspace writes, sec
 
 ### Codex foreground continuation
 
+The shipped foreground continuation profile requires macOS `sandbox-exec`. The controller stops
+when that executable is unavailable. The repository does not ship a Linux continuation sandbox backend.
+Linux can use the portable Bash gates, but a host must provide and verify its own protected
+continuation supervisor and OS sandbox before claiming the full continuation workflow.
+
 The trusted host creates mode-0600 `continuation.env` in the authority with exactly these fields:
 `identity`, `plan`, `run`, `session_id` (an exact UUID), `workspace`, `codex_bin`,
 `sandbox_profile`, `trusted_root`, `controller_sha256`, `runtime_path`, `runtime_sha256`, and a

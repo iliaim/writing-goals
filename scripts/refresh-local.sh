@@ -7,6 +7,7 @@ usage() {
 }
 
 source_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+roles='planner challenger oracle-author maker verifier reviewer publisher'
 
 source_identity() {
   [ -f "$source_root/VERSION" ] && [ ! -L "$source_root/VERSION" ] || return 1
@@ -61,6 +62,31 @@ EOF
   fi
 }
 
+report_agent_targets() {
+  local target_label target_dir extension source_dir role target source missing changed
+  target_label="$1"
+  target_dir="$2"
+  extension="$3"
+  source_dir="$4"
+  missing=''
+  changed=''
+  for role in $roles; do
+    target="$target_dir/writing-goals-$role.$extension"
+    source="$source_dir/writing-goals-$role.$extension"
+    if [ ! -f "$target" ] || [ -L "$target" ]; then
+      missing="${missing}${missing:+, }$role"
+    elif ! cmp -s "$target" "$source"; then
+      changed="${changed}${changed:+, }$role"
+    fi
+  done
+  if [ -z "$missing" ] && [ -z "$changed" ]; then
+    printf '%s agents: matches source\n' "$target_label"
+  else
+    printf '%s agents: differs from source (missing or linked: %s; changed: %s)\n' \
+      "$target_label" "${missing:-none}" "${changed:-none}"
+  fi
+}
+
 report_status() {
   source_identity || {
     printf '%s\n' 'ERROR: status requires a Git checkout with a valid VERSION file.' >&2
@@ -70,7 +96,9 @@ report_status() {
   codex_target="${CODEX_HOME:-$HOME/.codex}/skills/writing-goals"
   printf 'Source: version %s revision %s\n' "$source_version" "$source_revision"
   report_target Claude "$claude_target"
+  report_agent_targets Claude "$HOME/.claude/agents" md "$source_root/claude/agents"
   report_target Codex "$codex_target"
+  report_agent_targets Codex "${CODEX_HOME:-$HOME/.codex}/agents" toml "$source_root/codex/agents"
 }
 
 check_updates() {
@@ -158,13 +186,14 @@ backup_root="$source_root/.archive/writing-goals/$stamp"
   exit 1
 }
 
-mkdir -p "$bundle_parent" "$backup_root"
+mkdir -p "$bundle_parent" "$(dirname -- "$backup_root")"
+( umask 077; mkdir "$backup_root" )
 bash scripts/build-bundles.sh "$bundle"
 
 claude_target="$HOME/.claude/skills/writing-goals"
+claude_agents_dir="$HOME/.claude/agents"
 codex_root="${CODEX_HOME:-$HOME/.codex}"
 codex_target="$codex_root/skills/writing-goals"
-roles='planner challenger oracle-author maker verifier reviewer publisher'
 backup_sources=()
 backup_destinations=()
 published=()
@@ -198,6 +227,11 @@ case "$selection" in
   claude)
     backup_target "$claude_target" claude-writing-goals
     published+=("$claude_target")
+    for role in $roles; do
+      agent="$claude_agents_dir/writing-goals-$role.md"
+      backup_target "$agent" "claude-agents/writing-goals-$role.md"
+      published+=("$agent")
+    done
     ;;
   codex)
     backup_target "$codex_target" codex-writing-goals
@@ -212,6 +246,11 @@ case "$selection" in
     backup_target "$claude_target" claude-writing-goals
     backup_target "$codex_target" codex-writing-goals
     published+=("$claude_target" "$codex_target")
+    for role in $roles; do
+      agent="$claude_agents_dir/writing-goals-$role.md"
+      backup_target "$agent" "claude-agents/writing-goals-$role.md"
+      published+=("$agent")
+    done
     for role in $roles; do
       agent="$codex_root/agents/writing-goals-$role.toml"
       backup_target "$agent" "codex-agents/writing-goals-$role.toml"

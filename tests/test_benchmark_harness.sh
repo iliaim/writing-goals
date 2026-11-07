@@ -61,19 +61,19 @@ make_ledger() {
   printf '%s\n' $'cohort_id\tbase_commit\tprofile_sha256\tprompt_sha256\tevaluator_sha256\tadapter_sha256\tscenario_id\tarm\trepeat\trun_id\tplanned_order\ttimeout_seconds\toperator_action' > "$ledger"
   printf 'fixture-cohort\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\tnone\n' \
     "$(git -C "$source_root" rev-parse HEAD)" \
-    "$(shasum -a 256 "$ledger_profile" | awk '{print $1}')" \
-    "$(shasum -a 256 "$ledger_scenario/prompt.txt" | awk '{print $1}')" \
-    "$(shasum -a 256 "$ledger_scenario/evaluate.sh" | awk '{print $1}')" \
-    "$(shasum -a 256 "$source_root/benchmarks/adapters/codex.sh" | awk '{print $1}')" \
+    "$(wg_sha256_file "$ledger_profile")" \
+    "$(wg_sha256_file "$ledger_scenario/prompt.txt")" \
+    "$(wg_sha256_file "$ledger_scenario/evaluate.sh")" \
+    "$(wg_sha256_file "$source_root/benchmarks/adapters/codex.sh")" \
     "$(basename "$ledger_scenario")" "$ledger_arm" "$ledger_repeat" "$ledger_run_id" "$ledger_order" "$ledger_timeout" >> "$ledger"
   ledger_line=2
   while [ "$ledger_line" -le 12 ]; do
     printf 'fixture-cohort\t%s\t%s\t%s\t%s\t%s\taux-%s\tcontrol\t1\tfixture-unused-%s\t%s\t%s\tnone\n' \
       "$(git -C "$source_root" rev-parse HEAD)" \
-      "$(shasum -a 256 "$ledger_profile" | awk '{print $1}')" \
-      "$(shasum -a 256 "$ledger_scenario/prompt.txt" | awk '{print $1}')" \
-      "$(shasum -a 256 "$ledger_scenario/evaluate.sh" | awk '{print $1}')" \
-      "$(shasum -a 256 "$source_root/benchmarks/adapters/codex.sh" | awk '{print $1}')" \
+      "$(wg_sha256_file "$ledger_profile")" \
+      "$(wg_sha256_file "$ledger_scenario/prompt.txt")" \
+      "$(wg_sha256_file "$ledger_scenario/evaluate.sh")" \
+      "$(wg_sha256_file "$source_root/benchmarks/adapters/codex.sh")" \
       "$ledger_line" "$ledger_line" "$ledger_line" "$ledger_timeout" >> "$ledger"
     ledger_line=$((ledger_line + 1))
   done
@@ -144,6 +144,8 @@ assert_file_contains "$TEST_TMP/codex-argv" '^--json$' 'BENCHMARK_CODEX_ADAPTER:
 fixture_source="$TEST_TMP/execute-source"
 git clone --quiet --no-local "$REPO_DIR" "$fixture_source"
 cp "$REPO_DIR/benchmarks/run.sh" "$fixture_source/benchmarks/run.sh"
+mkdir -p "$fixture_source/shared"
+cp "$REPO_DIR/shared/sha256.sh" "$fixture_source/shared/sha256.sh"
 cp "$REPO_DIR/benchmarks/aggregate.sh" "$fixture_source/benchmarks/aggregate.sh"
 cp "$REPO_DIR/benchmarks/adapters/codex.sh" "$fixture_source/benchmarks/adapters/codex.sh"
 cp "$REPO_DIR/benchmarks/profiles/codex-control.conf" "$fixture_source/benchmarks/profiles/codex-control.conf"
@@ -164,7 +166,7 @@ fi
 [ -z "$(git -C "$1" status --porcelain)" ]
 EOF
 chmod +x "$fixture_source/benchmarks/scenarios/fixture/evaluate.sh"
-git -C "$fixture_source" add benchmarks
+git -C "$fixture_source" add benchmarks shared/sha256.sh
 git -C "$fixture_source" -c user.name='Benchmark Test' -c user.email='benchmark@example.invalid' commit -m 'fixture benchmark runner' >/dev/null
 printf '%s\n' 'host=codex' 'model=fixture' 'workflow=writing-goals' > "$fixture_source/benchmarks/profiles/codex-writing-goals.conf"
 cat > "$fixture_source/install.sh" <<'EOF'

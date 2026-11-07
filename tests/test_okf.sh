@@ -31,7 +31,7 @@ workspace_digest() {
       printf '%s\0' "$path"
       cat "$path"
     done
-  ) | shasum -a 256 | awk '{print $1}'
+  ) | wg_sha256_stdin
 }
 
 run_validator() {
@@ -59,7 +59,7 @@ refresh_plan_payload_digest() {
       emit_u64 "$content_bytes"
       cat "$content"
     done
-  } | shasum -a 256 | awk '{print $1}')"
+  } | wg_sha256_stdin)"
   jq --arg digest "$payload_digest" '.plan_payload.frozen_sha256 = $digest' \
     "$plan_root/revision.json" > "$plan_root/revision.json.tmp" &&
     mv "$plan_root/revision.json.tmp" "$plan_root/revision.json"

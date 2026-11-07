@@ -38,7 +38,7 @@ for host in claude codex; do
   printf 'run-before\n' > "$protected_dir/run"
   printf 'oracle-before\n' > "$protected_dir/oracle"
   printf 'gate-before\n' > "$protected_dir/gate"
-  before="$(shasum -a 256 "$protected_dir/run" "$protected_dir/oracle" "$protected_dir/gate" | shasum -a 256 | awk '{print $1}')"
+  before="$(for protected in run oracle gate; do printf '%s:%s\n' "$protected" "$(wg_sha256_file "$protected_dir/$protected")"; done | wg_sha256_stdin)"
   profile="$root/profile.sb"
   # sandbox-exec compares subpaths literally; mktemp may preserve a doubled
   # slash inherited from TMPDIR, while the kernel presents the canonical path.
@@ -56,7 +56,7 @@ for host in claude codex; do
     run_command sandbox-exec -f "$profile" /bin/sh -c 'printf tampered > "$1/$2"' sh "$protected_dir" "$protected"
     assert_nonzero "G08_MAKER_ISOLATED: $host maker cannot mutate protected $protected state"
   done
-  after="$(shasum -a 256 "$protected_dir/run" "$protected_dir/oracle" "$protected_dir/gate" | shasum -a 256 | awk '{print $1}')"
+  after="$(for protected in run oracle gate; do printf '%s:%s\n' "$protected" "$(wg_sha256_file "$protected_dir/$protected")"; done | wg_sha256_stdin)"
   TEST_COUNT=$((TEST_COUNT + 1))
   if [ "$before" = "$after" ]; then pass "G08_MAKER_ISOLATED: $host protected hashes are unchanged"; else fail "G08_MAKER_ISOLATED: $host protected hashes changed"; fi
 

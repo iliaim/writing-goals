@@ -14,6 +14,7 @@ case "$selection" in claude|codex|all) ;; *) usage ;; esac
 bundle_root="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 roles='planner challenger oracle-author maker verifier reviewer publisher'
 claude_target="$HOME/.claude/skills/writing-goals"
+claude_agents_dir="$HOME/.claude/agents"
 codex_root="${CODEX_HOME:-$HOME/.codex}"
 codex_target="$codex_root/skills/writing-goals"
 agents_dir="$codex_root/agents"
@@ -21,6 +22,7 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/writing-goals-install.XXXXXX")"
 backup_targets=()
 backup_paths=()
 created=()
+created_directories=()
 
 cleanup() { rm -rf -- "$work"; }
 trap cleanup EXIT HUP INT TERM
@@ -29,10 +31,11 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
 require_bundle() {
   local path
-  for path in claude/SKILL.md codex/SKILL.md shared/method.md assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
+  for path in claude/SKILL.md codex/SKILL.md shared/method.md shared/sha256.sh codex/shared/sha256.sh assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
     [ -f "$bundle_root/$path" ] && [ ! -L "$bundle_root/$path" ] || { fail "invalid bundle: $path"; return 1; }
   done
   for role in $roles; do
+    [ -f "$bundle_root/claude/agents/writing-goals-$role.md" ] || { fail "invalid Claude bundle role: $role"; return 1; }
     [ -f "$bundle_root/codex/agents/writing-goals-$role.toml" ] || { fail "invalid bundle role: $role"; return 1; }
   done
   if find "$bundle_root" -type l -print -quit | grep -q .; then
@@ -51,6 +54,10 @@ prepare_sources() {
   cp -RL "$bundle_root/shared" "$work/claude/shared" || return 1
   cp -RL "$bundle_root/assets" "$work/claude/assets" || return 1
   cp -RL "$bundle_root/codex" "$work/codex" || return 1
+  mkdir -p "$work/claude-agents" || return 1
+  for role in $roles; do
+    cp -p "$bundle_root/claude/agents/writing-goals-$role.md" "$work/claude-agents/writing-goals-$role.md" || return 1
+  done
   mkdir -p "$work/agents" || return 1
   for role in $roles; do
     cp -p "$bundle_root/codex/agents/writing-goals-$role.toml" "$work/agents/writing-goals-$role.toml" || return 1
@@ -109,6 +116,22 @@ backup_target() {
   fi
 }
 
+ensure_directory() {
+  local current="$1" directory index
+  local -a missing_directories
+  missing_directories=()
+  while [ ! -d "$current" ]; do
+    [ ! -e "$current" ] && [ ! -L "$current" ] || { fail "destination ancestor is not a directory: $current"; return 1; }
+    missing_directories+=("$current")
+    current="$(dirname -- "$current")"
+  done
+  for ((index = ${#missing_directories[@]} - 1; index >= 0; index--)); do
+    directory="${missing_directories[$index]}"
+    mkdir "$directory" || return 1
+    created_directories+=("$directory")
+  done
+}
+
 rollback() {
   local index failed=0
   for ((index = ${#created[@]} - 1; index >= 0; index--)); do
@@ -118,19 +141,26 @@ rollback() {
     rm -rf -- "${backup_targets[$index]}" || failed=1
     mv -- "${backup_paths[$index]}" "${backup_targets[$index]}" || failed=1
   done
+  for ((index = ${#created_directories[@]} - 1; index >= 0; index--)); do
+    rmdir "${created_directories[$index]}" 2>/dev/null || true
+  done
   [ "$failed" -eq 0 ]
 }
 
 install_selection() {
   local role target
   case "$selection" in
-    claude) backup_target "$claude_target" || return 1 ;;
+    claude)
+      backup_target "$claude_target" || return 1
+      for role in $roles; do backup_target "$claude_agents_dir/writing-goals-$role.md" || return 1; done
+      ;;
     codex)
       backup_target "$codex_target" || return 1
       for role in $roles; do backup_target "$agents_dir/writing-goals-$role.toml" || return 1; done
       ;;
     all)
       backup_target "$claude_target" || return 1
+      for role in $roles; do backup_target "$claude_agents_dir/writing-goals-$role.md" || return 1; done
       backup_target "$codex_target" || return 1
       for role in $roles; do backup_target "$agents_dir/writing-goals-$role.toml" || return 1; done
       ;;
@@ -138,11 +168,17 @@ install_selection() {
 
   case "$selection" in
     claude)
-      mkdir -p "$(dirname -- "$claude_target")" || return 1
+      ensure_directory "$(dirname -- "$claude_target")" || return 1
+      ensure_directory "$claude_agents_dir" || return 1
       cp -RL "$work/claude" "$claude_target" || return 1
+      for role in $roles; do
+        target="$claude_agents_dir/writing-goals-$role.md"
+        cp -p "$work/claude-agents/writing-goals-$role.md" "$target" || return 1
+      done
       ;;
     codex)
-      mkdir -p "$(dirname -- "$codex_target")" "$agents_dir" || return 1
+      ensure_directory "$(dirname -- "$codex_target")" || return 1
+      ensure_directory "$agents_dir" || return 1
       cp -RL "$work/codex" "$codex_target" || return 1
       for role in $roles; do
         target="$agents_dir/writing-goals-$role.toml"
@@ -150,8 +186,15 @@ install_selection() {
       done
       ;;
     all)
-      mkdir -p "$(dirname -- "$claude_target")" "$(dirname -- "$codex_target")" "$agents_dir" || return 1
+      ensure_directory "$(dirname -- "$claude_target")" || return 1
+      ensure_directory "$claude_agents_dir" || return 1
+      ensure_directory "$(dirname -- "$codex_target")" || return 1
+      ensure_directory "$agents_dir" || return 1
       cp -RL "$work/claude" "$claude_target" || return 1
+      for role in $roles; do
+        target="$claude_agents_dir/writing-goals-$role.md"
+        cp -p "$work/claude-agents/writing-goals-$role.md" "$target" || return 1
+      done
       if [ "${WG_INSTALL_FAIL_AFTER_STAGE:-}" = codex ]; then
         fail 'controlled failure after Claude stage'
         return 1
@@ -169,13 +212,17 @@ require_bundle
 prepare_sources
 
 case "$selection" in
-  claude) preflight_target "$claude_target" "$work/claude" ;;
+  claude)
+    preflight_target "$claude_target" "$work/claude"
+    for role in $roles; do preflight_file "$claude_agents_dir/writing-goals-$role.md" "$work/claude-agents/writing-goals-$role.md"; done
+    ;;
   codex)
     preflight_target "$codex_target" "$work/codex"
     for role in $roles; do preflight_file "$agents_dir/writing-goals-$role.toml" "$work/agents/writing-goals-$role.toml"; done
     ;;
   all)
     preflight_target "$claude_target" "$work/claude"
+    for role in $roles; do preflight_file "$claude_agents_dir/writing-goals-$role.md" "$work/claude-agents/writing-goals-$role.md"; done
     preflight_target "$codex_target" "$work/codex"
     for role in $roles; do preflight_file "$agents_dir/writing-goals-$role.toml" "$work/agents/writing-goals-$role.toml"; done
     ;;

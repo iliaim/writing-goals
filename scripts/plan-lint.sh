@@ -7,6 +7,16 @@ set -u
 usage() { printf '%s\n' 'usage: plan-lint.sh --plan PLAN --manifest MANIFEST --index INDEX' >&2; exit 2; }
 fail() { printf 'plan-lint: %s\n' "$1" >&2; exit 1; }
 
+physical_pwd() {
+  local output
+  # Preserve path newlines through command substitution, then reject them explicitly.
+  output="$(pwd -P && printf '\001')" || return 1
+  output=${output%$'\001'}
+  case "$output" in *$'\n') output=${output%$'\n'} ;; *) return 1 ;; esac
+  case "$output" in *[[:cntrl:]]*) return 1 ;; esac
+  printf '%s' "$output"
+}
+
 plan= manifest= index=
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -19,9 +29,139 @@ while [ "$#" -gt 0 ]; do
 done
 [ -n "$plan" ] && [ -n "$manifest" ] && [ -n "$index" ] || usage
 [ -f "$plan" ] && [ -f "$manifest" ] && [ -f "$index" ] || fail 'canonical inputs must be files'
+index_dir=$index
+case "$index_dir" in
+  */*) index_dir=${index_dir%/*}; [ -n "$index_dir" ] || index_dir=/ ;;
+  *) index_dir=. ;;
+esac
+repo_root_output="$(git -C "$index_dir" rev-parse --show-toplevel 2>/dev/null && printf '\001')" ||
+  fail 'index must be inside a Git checkout for repo-relative path validation'
+repo_root_output=${repo_root_output%$'\001'}
+case "$repo_root_output" in *$'\n') repo_root=${repo_root_output%$'\n'} ;; *) fail 'unable to resolve repository root' ;; esac
+case "$repo_root" in *[[:cntrl:]]*) fail 'repository root contains unsupported control characters' ;; esac
+repo_root="$(CDPATH= cd -- "$repo_root" && physical_pwd)" || fail 'unable to resolve repository root'
 
 contains() { grep -Eq -- "$1" "$plan"; }
 contains 'TODO|TBD|<[^>]+>' && fail 'placeholders are not permitted'
+
+validate_path_list() {
+  local owner raw paths path result old_ifs
+  local -a path_items
+  owner=$1
+  raw=$2
+  case "$raw" in \[*\]) ;; *) fail "$owner paths must be a list"; return 1 ;; esac
+  paths=${raw#\[}
+  paths=${paths%\]}
+  paths=$(printf '%s' "$paths" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/[[:space:]]*,[[:space:]]*/,/g')
+  case "$paths" in
+    ''|,*|*,|*,,*|*[[:space:]]*)
+      fail "$owner paths must be non-empty repo-relative literals without whitespace"
+      return 1
+      ;;
+  esac
+  result=''
+  old_ifs=$IFS
+  IFS=,
+  read -r -a path_items <<< "$paths"
+  IFS=$old_ifs
+  for path in "${path_items[@]}"; do
+    case "$path" in
+      *\"*|*"'"*)
+        fail "$owner path entries must be unquoted literals"
+        return 1
+        ;;
+    esac
+    case "$path" in
+      '!'*|'&'*)
+        fail "$owner path entries must not use YAML tags or anchors"
+        return 1
+        ;;
+    esac
+    case "$path" in
+      '#'*|'%'*|'|'*|'>'*|'@'*|'`'*|':'*|'-')
+        fail "$owner path entries must not start with a YAML indicator"
+        return 1
+        ;;
+    esac
+    if [ "$path" = '~' ] ||
+      printf '%s\n' "$path" | grep -Eiq '^(null|true|false|y|yes|n|no|on|off|[-+]?(0|[1-9][0-9_]*)([.][0-9_]*)?([eE][-+]?[0-9]+)?|[-+]?[.][0-9_]+([eE][-+]?[0-9]+)?|[-+]?0[xX][0-9a-f_]+|[-+]?0[oO][0-7_]+|[-+]?0[bB][01_]+|[-+]?[.](inf|nan))$' ||
+      printf '%s\n' "$path" | grep -Eq '^[-+]?0[0-7_]+$' ||
+      printf '%s\n' "$path" | grep -Eq '^[-+]?[0-9]+(:[0-5]?[0-9])+([.][0-9_]*)?$' ||
+      printf '%s\n' "$path" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9:.+-]+([Zz]|[-+][0-9]{2}(:?[0-9]{2})?)?)?$'; then
+      fail "$owner path entries must be unambiguous YAML strings"
+      return 1
+    fi
+    case "$path" in
+      *:)
+        fail "$owner path entries must not end with a YAML flow mapping indicator"
+        return 1
+        ;;
+    esac
+    case "$path" in
+      ''|/*|*//*|*/|*'*'*|*'?'*|*'['*|*']'*|*'{'*|*'}'*|*'\'*|*','*)
+        fail "$owner paths must be repo-relative literals without traversal or globs"
+        return 1
+        ;;
+    esac
+    case "$path" in
+      *'@('*|*'!('*|*'+('*)
+        fail "$owner paths must not contain extended shell globs"
+        return 1
+        ;;
+    esac
+    case "/$path/" in
+      *'/./'*|*'/../'*)
+        fail "$owner paths must not contain . or .. components"
+        return 1
+        ;;
+    esac
+    result="${result}${result:+$'\n'}$path"
+  done
+  [ -n "$result" ] || { fail "$owner paths must not be empty"; return 1; }
+  printf '%s' "$result"
+}
+
+paths_overlap() {
+  [ "$1" = "$2" ] && return 0
+  case "$1" in "$2"/*) return 0 ;; esac
+  case "$2" in "$1"/*) return 0 ;; esac
+  return 1
+}
+
+physical_repo_path() {
+  local path="$1" current="$repo_root" component link link_output link_hops target parent
+  local -a components
+  IFS=/ read -r -a components <<< "$path"
+  for component in "${components[@]}"; do
+    [ -n "$component" ] || continue
+    current="$current/$component"
+    link_hops=0
+    while [ -L "$current" ]; do
+      link_hops=$((link_hops + 1))
+      [ "$link_hops" -le 40 ] || return 1
+      # readlink adds a record newline; the sentinel lets us strip only that one.
+      link_output="$(readlink "$current" && printf '\001')" || return 1
+      link_output=${link_output%$'\001'}
+      case "$link_output" in *$'\n') link=${link_output%$'\n'} ;; *) return 1 ;; esac
+      case "$link" in *[[:cntrl:]]*) return 1 ;; esac
+      case "$link" in /*) target=$link ;; *) target="$(dirname -- "$current")/$link" ;; esac
+      if [ -d "$target" ]; then
+        current="$(CDPATH= cd -- "$target" && physical_pwd)" || return 1
+      else
+        parent="$(CDPATH= cd -- "$(dirname -- "$target")" && physical_pwd)" || return 1
+        current="$parent/$(basename -- "$target")"
+      fi
+    done
+    if [ -d "$current" ]; then
+      current="$(CDPATH= cd -- "$current" && physical_pwd)" || return 1
+    elif [ -e "$current" ]; then
+      parent="$(CDPATH= cd -- "$(dirname -- "$current")" && physical_pwd)" || return 1
+      current="$parent/$(basename -- "$current")"
+    fi
+  done
+  printf '%s' "$current"
+}
+
 manifest_key_count=$(grep -o '"plan_digest"' "$manifest" | wc -l | tr -d '[:space:]')
 [ "$manifest_key_count" = 1 ] || fail 'manifest must contain exactly one plan_digest'
 manifest_digest=$(jq -er '
@@ -79,6 +219,7 @@ dag_records=$(awk '
     emit(); active=1
     id=$0; sub(/^  - id:[[:space:]]*/, "", id); id=trim(id)
     task=route=requirements=objective=recipe=inputs=outputs=maker=oracle=evidence=evidence_valid=handoff=fanin=risks=stops=deps_seen=deps=argv=expected_exit=evidence_item=evidence_argv=evidence_exit=evidence_incomplete=""
+    maker_seen=oracle_seen=0
     next
   }
   active && /^    task_class:/ { task=$0; sub(/^    task_class:[[:space:]]*/, "", task); task=trim(task); next }
@@ -88,8 +229,14 @@ dag_records=$(awk '
   active && /^    execution_recipe:/ { recipe="yes"; next }
   active && /^      inputs:/ { evidence_section=""; inputs="yes"; next }
   active && /^      outputs:/ { evidence_section=""; outputs="yes"; next }
-  active && /^      maker_paths:/ { evidence_section=""; maker=$0; sub(/^      maker_paths:[[:space:]]*/, "", maker); maker=trim(maker); next }
-  active && /^      oracle_paths:/ { evidence_section=""; oracle=$0; sub(/^      oracle_paths:[[:space:]]*/, "", oracle); oracle=trim(oracle); next }
+  active && /^      maker_paths:/ {
+    if (maker_seen++) { print "duplicate maker_paths in node " id > "/dev/stderr"; duplicate_path_key=1 }
+    evidence_section=""; maker=$0; sub(/^      maker_paths:[[:space:]]*/, "", maker); maker=trim(maker); next
+  }
+  active && /^      oracle_paths:/ {
+    if (oracle_seen++) { print "duplicate oracle_paths in node " id > "/dev/stderr"; duplicate_path_key=1 }
+    evidence_section=""; oracle=$0; sub(/^      oracle_paths:[[:space:]]*/, "", oracle); oracle=trim(oracle); next
+  }
   active && /^      evidence:/ { evidence="yes"; evidence_section="yes"; evidence_item=evidence_argv=evidence_exit=""; next }
   active && /^        - order:[[:space:]]*[0-9]+/ {
     if (evidence_item && (!evidence_argv || !evidence_exit)) evidence_incomplete="yes"
@@ -103,8 +250,8 @@ dag_records=$(awk '
   active && /^    depends_on:/ { evidence_section=""; deps_seen="yes"; deps=$0; sub(/^    depends_on:[[:space:]]*\[/, "", deps); sub(/\].*$/, "", deps); deps=trim(deps); next }
   active && evidence_section && evidence_item && /^          argv:[[:space:]]*\[[^]]+\]/ { argv="yes"; evidence_argv="yes"; next }
   active && evidence_section && evidence_item && /^          expected_exit:[[:space:]]*[0-9]+/ { expected_exit="yes"; evidence_exit="yes"; next }
-  END { emit() }
-' "$plan")
+  END { emit(); if (duplicate_path_key) exit 1 }
+' "$plan") || fail 'duplicate maker_paths or oracle_paths in dag node'
 [ -n "$dag_records" ] || fail 'dag must contain expanded nodes with per-node contracts'
 
 node_ids='' all_maker_paths='' all_oracle_paths=''
@@ -122,15 +269,35 @@ while IFS=$'\t' read -r node task route requirements objective recipe inputs out
   case "$maker" in \[*\]) ;; *) fail "missing recipe field on node: $node" ;; esac
   case "$oracle" in \[*\]) ;; *) fail "missing recipe field on node: $node" ;; esac
   [ "$deps_seen" = yes ] || fail "missing dependency declaration on node: $node"
-  for maker_path in $(printf '%s' "$maker" | tr -d '[]' | tr ',' ' '); do all_maker_paths="${all_maker_paths}${all_maker_paths:+ }$maker_path"; done
-  for oracle_path in $(printf '%s' "$oracle" | tr -d '[]' | tr ',' ' '); do all_oracle_paths="${all_oracle_paths}${all_oracle_paths:+ }$oracle_path"; done
+  maker_paths="$(validate_path_list maker "$maker")" || exit 1
+  oracle_paths="$(validate_path_list oracle "$oracle")" || exit 1
+  all_maker_paths="${all_maker_paths}${all_maker_paths:+$'\n'}$maker_paths"
+  all_oracle_paths="${all_oracle_paths}${all_oracle_paths:+$'\n'}$oracle_paths"
   node_ids="${node_ids}${node_ids:+\n}$node"
 done <<EOF
 $dag_records
 EOF
-for maker_path in $all_maker_paths; do
-  case " $all_oracle_paths " in *" $maker_path "*) fail 'maker and oracle paths collide across the dag' ;; esac
-done
+while IFS= read -r maker_path; do
+  [ -n "$maker_path" ] || continue
+  while IFS= read -r oracle_path; do
+    [ -n "$oracle_path" ] || continue
+    paths_overlap "$maker_path" "$oracle_path" && fail 'maker and oracle paths overlap across the dag'
+    physical_maker_path="$(physical_repo_path "$maker_path")" || fail "unable to resolve maker path: $maker_path"
+    physical_oracle_path="$(physical_repo_path "$oracle_path")" || fail "unable to resolve oracle path: $oracle_path"
+    case "$physical_maker_path" in "$repo_root"/*) ;; *) fail "maker path resolves outside the repository: $maker_path" ;; esac
+    case "$physical_oracle_path" in "$repo_root"/*) ;; *) fail "oracle path resolves outside the repository: $oracle_path" ;; esac
+    paths_overlap "$physical_maker_path" "$physical_oracle_path" &&
+      fail 'maker and oracle paths overlap through filesystem aliases'
+    if [ -e "$repo_root/$maker_path" ] && [ -e "$repo_root/$oracle_path" ] &&
+      [ "$repo_root/$maker_path" -ef "$repo_root/$oracle_path" ]; then
+      fail 'maker and oracle paths overlap through filesystem aliases'
+    fi
+  done <<EOF
+$all_oracle_paths
+EOF
+done <<EOF
+$all_maker_paths
+EOF
 dupes=$(printf '%b\n' "$node_ids" | sort | uniq -d)
 [ -z "$dupes" ] || fail 'dag node ids must be unique'
 while IFS=$'\t' read -r node _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ dependencies _ _; do

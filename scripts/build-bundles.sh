@@ -10,6 +10,7 @@ usage() {
 [ "$#" -eq 1 ] || usage
 
 source_root="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+. "$source_root/shared/sha256.sh"
 output="$1"
 parent="$(dirname -- "$output")"
 name="$(basename -- "$output")"
@@ -65,7 +66,10 @@ fi
 (
   cd "$stage"
   LC_ALL=C find . -type f ! -name MANIFEST.sha256 -print | LC_ALL=C sort |
-    while IFS= read -r file; do shasum -a 256 "$file"; done > MANIFEST.sha256
+    while IFS= read -r file; do
+      digest="$(wg_sha256_file "$file")" || exit 1
+      printf '%s  %s\n' "$digest" "$file"
+    done > MANIFEST.sha256
 )
 
 mv -- "$stage" "$output"

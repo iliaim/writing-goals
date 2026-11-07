@@ -45,6 +45,14 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Fixed
 
+- Installed the bundled Claude role definitions at their documented user-level agent location and
+  included them in explicit refresh backups; full-tier Claude roles are available after installing
+  the skill bundle.
+- Rejected non-canonical write paths and maker/oracle ancestor overlaps in protected-plan linting.
+- Applied the documented `shasum`/`sha256sum` portability fallback consistently across shipped
+  hashing paths.
+- Clarified that command-manifest preflight is advisory unless the host derives and binds it to the
+  frozen plan, and documented the macOS-only Codex continuation boundary.
 - Bound both Stop-hook gates to a strict protected preflight receipt, rejecting caller-supplied,
   malformed, missing, and stale verification surfaces before acceptance commands run.
 - Tightened full-plan linting so evidence commands, dependencies, alternative decisions, task-class

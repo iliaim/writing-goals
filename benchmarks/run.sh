@@ -8,6 +8,7 @@ usage() {
 }
 
 root="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+. "$root/shared/sha256.sh"
 ledger=
 profile=
 scenario=
@@ -102,10 +103,10 @@ esac
 # Benchmarks run without interactive approvals but never opt into a bypass or broader sandbox.
 approval_policy=never
 sandbox=workspace-write
-prompt_hash="$(shasum -a 256 "$scenario/prompt.txt" | awk '{print $1}')"
-profile_hash="$(shasum -a 256 "$profile" | awk '{print $1}')"
-evaluator_hash="$(shasum -a 256 "$scenario/evaluate.sh" | awk '{print $1}')"
-adapter_hash="$(shasum -a 256 "$root/benchmarks/adapters/codex.sh" | awk '{print $1}')"
+prompt_hash="$(wg_sha256_file "$scenario/prompt.txt")"
+profile_hash="$(wg_sha256_file "$profile")"
+evaluator_hash="$(wg_sha256_file "$scenario/evaluate.sh")"
+adapter_hash="$(wg_sha256_file "$root/benchmarks/adapters/codex.sh")"
 base_commit="$(git -C "$root" rev-parse HEAD)"
 actual_scenario_id="$(basename "$scenario")"
 

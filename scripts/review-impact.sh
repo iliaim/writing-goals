@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Classify a plan-manifest revision conservatively for evidence-only re-review.
 set -euo pipefail
+script_root="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+. "$script_root/shared/sha256.sh"
 
 usage() { printf '%s\n' 'usage: review-impact.sh --base MANIFEST --current MANIFEST [--base-presentation FILE --current-presentation FILE] [--output FILE]' >&2; exit 2; }
 fail() { printf 'review-impact: %s\n' "$1" >&2; exit 1; }
@@ -25,7 +27,7 @@ done
 [ -f "$current" ] || fail "current manifest is missing: $current"
 [ -z "$base_presentation" ] && [ -z "$current_presentation" ] || { [ -f "$base_presentation" ] && [ -f "$current_presentation" ] || fail 'both presentation files are required'; }
 command -v jq >/dev/null 2>&1 || fail 'jq is required'
-command -v shasum >/dev/null 2>&1 || fail 'shasum is required'
+{ command -v shasum >/dev/null 2>&1 || command -v sha256sum >/dev/null 2>&1; } || fail 'shasum or sha256sum is required'
 
 digest_re='^sha256:[0-9a-f]{64}$'
 id_re='^[A-Za-z0-9._-]+$'
@@ -52,7 +54,7 @@ validate_manifest() {
     (. as $root | ($root.nodes | map(.id)) as $ids | all($root.nodes[]; all(.dependencies[]?; . as $d | ($ids | index($d)) != null)))
   ' "$file" >/dev/null 2>&1 || fail "manifest fields are invalid: $file"
   canonical="$(jq -cS 'del(.revision_digest)' "$file")" || fail "cannot canonicalize manifest: $file"
-  expected="sha256:$(printf '%s' "$canonical" | shasum -a 256 | awk '{print $1}')"
+  expected="sha256:$(printf '%s' "$canonical" | wg_sha256_stdin)"
   actual="$(jq -r '.revision_digest' "$file")"
   [ "$actual" = "$expected" ] || fail "revision_digest does not match canonical manifest: $file"
   # Reject cycles with a small recursive jq graph walk.
@@ -81,7 +83,7 @@ semantic_same="$(jq -n -e --slurpfile b "$base" --slurpfile c "$current" '
 if [ "$semantic_same" = true ]; then
   presentation_same=true
   if [ -n "$base_presentation" ]; then
-    [ "$(shasum -a 256 "$base_presentation" | awk '{print $1}')" = "$(shasum -a 256 "$current_presentation" | awk '{print $1}')" ] || presentation_same=false
+    [ "$(wg_sha256_file "$base_presentation")" = "$(wg_sha256_file "$current_presentation")" ] || presentation_same=false
   fi
   if [ "$presentation_same" = false ]; then classification='presentation_only'; reason='canonical semantic fields unchanged; presentation digest changed'; else classification='reuse'; reason='no semantic or presentation change'; fi
   changed='[]'

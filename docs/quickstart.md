@@ -11,7 +11,7 @@ contract. It does not configure unattended execution automatically.
 
 | Platform | Invoke | Install target |
 |---|---|---|
-| Claude Code | `/writing-goals` | `~/.claude/skills/writing-goals` |
+| Claude Code | `/writing-goals` | `~/.claude/skills/writing-goals` and namespaced role files in `~/.claude/agents/` |
 | Codex | `$writing-goals` or `/skills` | `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals` |
 
 The method is platform-neutral. The ready-to-use adapters in this repository support these two
@@ -45,6 +45,9 @@ source checkout remaining available.
 The installer refuses an occupied target unless it already contains an identical copy from that
 bundle. It has no force-overwrite option: inspect and manually replace only the exact target if an
 upgrade must replace user-owned content.
+
+Claude role definitions are installed in the user-level `~/.claude/agents/` directory and are
+available across that user's projects. The installer preserves unrelated agent files.
 
 ## Make a first request
 
@@ -115,7 +118,8 @@ bash scripts/refresh-local.sh --status
 bash scripts/refresh-local.sh --check-updates
 ```
 
-`--status` is offline and reports the source plus installed Claude/Codex version and revision.
+`--status` is offline and reports the source, installed Claude/Codex version and revision, and
+whether each installed role definition matches the checkout.
 `--check-updates` explicitly contacts the configured Git upstream but never pulls or installs.
 When it reports an update is available, run the explicit local refresh command:
 
@@ -136,12 +140,17 @@ definition's hash; Claude projects should likewise review project hook changes.
 First inspect the exact installed copy:
 
 ```bash
-find "$HOME/.claude/skills/writing-goals" -type l -print
-find "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals" -type l -print
+for path in \
+  "$HOME/.claude/skills/writing-goals" \
+  "$HOME/.claude/agents"/writing-goals-*.md \
+  "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals" \
+  "${CODEX_HOME:-$HOME/.codex}/agents"/writing-goals-*.toml; do
+  if [ -e "$path" ] || [ -L "$path" ]; then ls -ld "$path"; fi
+done
 ```
 
-Then remove only the confirmed `writing-goals` target using your normal file-management workflow.
-Do not recursively remove a parent skills directory.
+Then remove only the confirmed `writing-goals` skill directories and namespaced role files using
+your normal file-management workflow. Do not recursively remove a parent skills or agents directory.
 
 ## Next
 

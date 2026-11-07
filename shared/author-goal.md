@@ -32,7 +32,8 @@ clear. Do not require each conceptual concern to have its own scenario matrix.
 For code changes, prefer the smallest maintainable change that fits local patterns and achieves the
 outcome. Consider portability, scalability, modularity, compatibility, accessibility, security,
 performance, or other quality attributes only when the changed surface or user requirement makes
-them relevant. Make a material attribute observable; do not add a universal checklist.
+them relevant. Make a material attribute observable; do not add a universal checklist. Keep likely
+future changes inexpensive to accommodate without building flexibility for hypothetical needs.
 
 For multi-turn work, choose the next action from evidence and do not retry a failure without a new
 diagnosis. Record a checkpoint when it helps review or resumption, not after every routine action.

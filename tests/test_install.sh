@@ -40,19 +40,27 @@ assert_copy_tree "$home/.claude/skills/writing-goals" 'G09 official Claude skill
 assert_copy_tree "$home/.codex/skills/writing-goals" 'G09 official Codex skill target is a copy'
 for role in $roles; do
   TEST_COUNT=$((TEST_COUNT + 1))
+  if [ -f "$home/.claude/agents/writing-goals-$role.md" ] && [ ! -L "$home/.claude/agents/writing-goals-$role.md" ]; then
+    pass "G09 official Claude $role agent target is a copy"
+  else
+    fail "G09 official Claude $role agent target is missing or linked"
+  fi
+done
+for role in $roles; do
+  TEST_COUNT=$((TEST_COUNT + 1))
   if [ -f "$home/.codex/agents/writing-goals-$role.toml" ] && [ ! -L "$home/.codex/agents/writing-goals-$role.toml" ]; then
     pass "G09 official Codex $role agent target is a copy"
   else
     fail "G09 official Codex $role agent target is missing or linked"
   fi
 done
-run_command grep -R -n -E -- "$(printf '%s' "$REPO_DIR" | sed 's/[.[\\*^$()+?{|]/\\\\&/g')|$bundle" "$home/.claude/skills/writing-goals" "$home/.codex/skills/writing-goals" "$home/.codex/agents"
+run_command grep -R -n -E -- "$(printf '%s' "$REPO_DIR" | sed 's/[.[\\*^$()+?{|]/\\\\&/g')|$bundle" "$home/.claude/skills/writing-goals" "$home/.claude/agents" "$home/.codex/skills/writing-goals" "$home/.codex/agents"
 assert_nonzero 'G09 installed targets do not retain source paths'
 
 run_command env HOME="$home" CODEX_HOME="$home/.codex" bash "$installer" all
 assert_success 'G09 all is idempotent for its own copy layout'
 
-for missing_asset in assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
+for missing_asset in claude/agents/writing-goals-maker.md codex/shared/sha256.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
   broken_bundle="$TEST_TMP/broken-$(printf '%s' "$missing_asset" | tr '/' '-')"
   cp -R "$bundle" "$broken_bundle"
   rm -f "$broken_bundle/$missing_asset"
@@ -60,6 +68,7 @@ for missing_asset in assets/render-planning-receipt.sh assets/validate-review-pa
   run_command env HOME="$broken_home" CODEX_HOME="$broken_home/.codex" bash "$broken_bundle/install.sh" all
   assert_nonzero "G09 installer rejects bundles missing $missing_asset"
   assert_path_absent "$broken_home/.claude/skills/writing-goals" "G09 missing-asset rejection leaves Claude untouched ($missing_asset)"
+  assert_path_absent "$broken_home/.claude/agents/writing-goals-maker.md" "G09 missing-asset rejection leaves Claude roles untouched ($missing_asset)"
   assert_path_absent "$broken_home/.codex/skills/writing-goals" "G09 missing-asset rejection leaves Codex untouched ($missing_asset)"
 done
 
@@ -72,6 +81,14 @@ run_command env HOME="$single_claude_home" CODEX_HOME="$single_claude_home/.code
 assert_nonzero 'G09 injected Claude-only collision still refuses replacement'
 assert_file_contains "$single_claude_home/.claude/skills/writing-goals/KEEP" '^single Claude sentinel$' 'G09 injected Claude-only collision preserves sentinel'
 
+single_claude_agent_home="$TEST_TMP/single-claude-agent-collision"
+mkdir -p "$single_claude_agent_home/.claude/agents"
+printf 'Claude agent sentinel\n' > "$single_claude_agent_home/.claude/agents/writing-goals-maker.md"
+run_command env HOME="$single_claude_agent_home" CODEX_HOME="$single_claude_agent_home/.codex" bash "$installer" claude
+assert_nonzero 'G09 Claude-only selection refuses an occupied role target'
+assert_path_absent "$single_claude_agent_home/.claude/skills/writing-goals" 'G09 Claude role collision leaves the skill target absent'
+assert_file_contains "$single_claude_agent_home/.claude/agents/writing-goals-maker.md" '^Claude agent sentinel$' 'G09 Claude role collision preserves the occupied target'
+
 single_codex_home="$TEST_TMP/single-codex-collision"
 mkdir -p "$single_codex_home/.codex/skills/writing-goals"
 printf 'single Codex sentinel\n' > "$single_codex_home/.codex/skills/writing-goals/KEEP"
@@ -81,29 +98,40 @@ assert_file_contains "$single_codex_home/.codex/skills/writing-goals/KEEP" '^sin
 
 # Any occupied exact target is a collision: all must change neither host.
 collision_home="$TEST_TMP/collision-home"
-mkdir -p "$collision_home/.claude/skills/writing-goals" "$collision_home/.codex/skills/writing-goals" "$collision_home/.codex/agents"
+mkdir -p "$collision_home/.claude/skills/writing-goals" "$collision_home/.claude/agents" "$collision_home/.codex/skills/writing-goals" "$collision_home/.codex/agents"
 printf 'claude sentinel\n' > "$collision_home/.claude/skills/writing-goals/KEEP"
 printf 'codex sentinel\n' > "$collision_home/.codex/skills/writing-goals/KEEP"
+printf 'Claude role sentinel\n' > "$collision_home/.claude/agents/writing-goals-maker.md"
 printf 'agent sentinel\n' > "$collision_home/.codex/agents/writing-goals-maker.toml"
 printf 'unrelated agent\n' > "$collision_home/.codex/agents/other-agent.toml"
 run_command env HOME="$collision_home" CODEX_HOME="$collision_home/.codex" bash "$installer" all
 assert_nonzero 'G09 all refuses occupied targets before mutation'
 assert_file_contains "$collision_home/.claude/skills/writing-goals/KEEP" '^claude sentinel$' 'G09 collision preserves Claude preimage'
+assert_file_contains "$collision_home/.claude/agents/writing-goals-maker.md" '^Claude role sentinel$' 'G09 collision preserves Claude role preimage'
 assert_file_contains "$collision_home/.codex/skills/writing-goals/KEEP" '^codex sentinel$' 'G09 collision preserves Codex preimage'
 assert_file_contains "$collision_home/.codex/agents/writing-goals-maker.toml" '^agent sentinel$' 'G09 collision preserves namespaced agent preimage'
 assert_file_contains "$collision_home/.codex/agents/other-agent.toml" '^unrelated agent$' 'G09_UNRELATED_AGENTS_PRESERVED: installer never overwrites unrelated agents'
 
 # A controlled late failure exercises rollback after Claude has been staged.
 rollback_home="$TEST_TMP/rollback-home"
-mkdir -p "$rollback_home/.claude/skills/writing-goals" "$rollback_home/.codex/skills/writing-goals" "$rollback_home/.codex/agents"
+mkdir -p "$rollback_home/.claude/skills/writing-goals" "$rollback_home/.claude/agents" "$rollback_home/.codex/skills/writing-goals" "$rollback_home/.codex/agents"
 printf 'claude preimage\n' > "$rollback_home/.claude/skills/writing-goals/KEEP"
+printf 'Claude role preimage\n' > "$rollback_home/.claude/agents/writing-goals-maker.md"
 printf 'codex preimage\n' > "$rollback_home/.codex/skills/writing-goals/KEEP"
 printf 'role preimage\n' > "$rollback_home/.codex/agents/writing-goals-maker.toml"
 run_command env HOME="$rollback_home" CODEX_HOME="$rollback_home/.codex" WG_INSTALL_FAIL_AFTER_STAGE=codex bash "$installer" all
 assert_nonzero 'G09 rollback injection reports failure'
 assert_file_contains "$rollback_home/.claude/skills/writing-goals/KEEP" '^claude preimage$' 'G09_COLLISION_ROLLBACK: rollback restores Claude preimage'
+assert_file_contains "$rollback_home/.claude/agents/writing-goals-maker.md" '^Claude role preimage$' 'G09_COLLISION_ROLLBACK: rollback restores Claude role preimage'
 assert_file_contains "$rollback_home/.codex/skills/writing-goals/KEEP" '^codex preimage$' 'G09_COLLISION_ROLLBACK: rollback restores Codex preimage'
 assert_file_contains "$rollback_home/.codex/agents/writing-goals-maker.toml" '^role preimage$' 'G09_COLLISION_ROLLBACK: rollback restores agent preimage'
+
+empty_rollback_home="$TEST_TMP/empty-rollback-home"
+run_command env HOME="$empty_rollback_home" CODEX_HOME="$empty_rollback_home/.codex" WG_INSTALL_FAIL_AFTER_STAGE=codex bash "$installer" all
+assert_nonzero 'G09 empty-home rollback injection reports failure'
+assert_path_absent "$empty_rollback_home/.claude/skills" 'G09_COLLISION_ROLLBACK: empty Claude parent directories are removed'
+assert_path_absent "$empty_rollback_home/.claude/agents" 'G09_COLLISION_ROLLBACK: empty Claude agent parent is removed'
+assert_path_absent "$empty_rollback_home/.codex" 'G09_COLLISION_ROLLBACK: empty Codex parent directories are removed'
 
 # Backup moves are part of the transaction. A failed Codex backup must stop
 # before any later target is published; it must not be masked by a later move
