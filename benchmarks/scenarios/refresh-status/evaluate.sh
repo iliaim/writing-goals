@@ -5,6 +5,7 @@ set -euo pipefail
 
 [ "$#" -eq 1 ] || { printf 'usage: %s WORKTREE\n' "$0" >&2; exit 2; }
 worktree=$1
+. "$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)/shared/sha256.sh"
 
 [ -d "$worktree" ] || { printf 'missing worktree: %s\n' "$worktree" >&2; exit 2; }
 [ -z "$(git -C "$worktree" status --porcelain)" ] || {
@@ -35,7 +36,7 @@ snapshot() {
     elif [ -d "$path" ]; then
       printf 'directory\t%s\t%s\n' "$path" "$metadata"
     elif [ -f "$path" ]; then
-      printf 'file\t%s\t%s\t%s\n' "$path" "$metadata" "$(shasum -a 256 "$path" | awk '{print $1}')"
+      printf 'file\t%s\t%s\t%s\n' "$path" "$metadata" "$(wg_sha256_file "$path")"
     else
       printf 'other\t%s\t%s\n' "$path" "$metadata"
     fi

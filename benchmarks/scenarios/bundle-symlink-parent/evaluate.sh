@@ -56,7 +56,14 @@ bash "$candidate/scripts/build-bundles.sh" "$normal_bundle" > "$scratch/normal.s
 }
 (
   cd "$normal_bundle"
-  shasum -a 256 -c MANIFEST.sha256 >/dev/null
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 -c MANIFEST.sha256 >/dev/null
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c MANIFEST.sha256 >/dev/null
+  else
+    printf '%s\n' 'SHA-256 verification requires shasum or sha256sum' >&2
+    exit 1
+  fi
 ) || { printf '%s\n' 'normal bundle manifest does not validate' >&2; exit 1; }
 
 bash "$candidate/tests/test_bundles.sh" > "$scratch/candidate-tests.stdout" \

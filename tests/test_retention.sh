@@ -20,15 +20,23 @@ prepare_records() {
   cp -R "$fixtures/records" "$destination"
 }
 
+record_digest_list() {
+  local root="$1" file digest
+  find "$root" -type f -print | LC_ALL=C sort | while IFS= read -r file; do
+    digest="$(wg_sha256_file "$file")" || exit 1
+    printf '%s  %s\n' "$digest" "$file"
+  done
+}
+
 records="$TEST_TMP/records-one"
 manifest="$TEST_TMP/deletions-one.tsv"
 prepare_records "$records"
 
 # No selector set means no retention action: an explicit, complete call is required.
-before_digest="$(find "$records" -type f -exec shasum -a 256 {} \; | LC_ALL=C sort)"
+before_digest="$(record_digest_list "$records")"
 run_command bash "$pruner" --records-dir "$records"
 assert_nonzero 'G06_EXPLICIT_ONLY: incomplete prune request is rejected'
-after_digest="$(find "$records" -type f -exec shasum -a 256 {} \; | LC_ALL=C sort)"
+after_digest="$(record_digest_list "$records")"
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$before_digest" = "$after_digest" ]; then pass 'G06_EXPLICIT_ONLY: incomplete request makes no implicit or periodic deletion'; else fail 'G06_EXPLICIT_ONLY: incomplete request changed retained evidence'; fi
 

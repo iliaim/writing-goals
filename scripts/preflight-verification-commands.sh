@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Validate exact verification argv without executing arbitrary verification commands.
 set -euo pipefail
+script_root="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+. "$script_root/shared/sha256.sh"
 
 usage() { printf '%s\n' 'usage: preflight-verification-commands.sh --manifest MANIFEST [--output FILE]' >&2; exit 2; }
 fail() { printf 'preflight-verification-commands: %s\n' "$1" >&2; exit 1; }
@@ -59,9 +61,10 @@ while [ "$i" -lt "$count" ]; do
   results="$(jq -c --arg id "$id" --arg executable "$resolved" --arg syntax "$syntax" '. + [{id:$id,executable:$executable,syntax:$syntax}]' <<< "$results")"
   i=$((i + 1))
 done
+manifest_digest="$(wg_sha256_file "$manifest")" || fail 'cannot compute command manifest digest'
 report="$(jq -nc \
   --arg schema 'writing-goals-command-preflight/v1' \
-  --arg manifest_digest "sha256:$(shasum -a 256 "$manifest" | awk '{print $1}')" \
+  --arg manifest_digest "sha256:$manifest_digest" \
   --argjson commands "$results" \
   '{schema:$schema,status:"pass",manifest_digest:$manifest_digest,commands:$commands}')"
 if [ -n "$output" ]; then printf '%s\n' "$report" > "$output"; else printf '%s\n' "$report"; fi

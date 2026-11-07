@@ -41,24 +41,28 @@ assert_file_contains "$recipe" 'command level|syntax/argument smoke check' \
   'G03_COMMAND_PREFLIGHT: exact verification commands are preflighted before challenge dispatch'
 assert_file_contains "$workflow" 'approve, request revision, change scope, pause, or cancel' \
   'G03_PLAN_REVIEW_OUTCOMES: full-tier planning records the available user review outcomes'
-assert_file_contains "$template" 'Observable outcome|observable outcome' \
-  'G03_TEMPLATE_OUTCOME: template persists an observable outcome field'
-assert_file_contains "$template" 'Writable paths|Protected paths' \
-  'G03_TEMPLATE_SCOPE: lightweight template persists scoped paths'
-assert_file_contains "$template" 'Acceptance and regression checks' \
-  'G03_TEMPLATE_CHECKS: lightweight template persists exact verification'
-assert_file_contains "$template" 'Alternatives considered' \
-  'G03_TEMPLATE_ALTERNATIVES: lightweight template persists alternatives'
-assert_file_contains "$template" 'Read first / sources of truth' \
-  'G03_TEMPLATE_READ_FIRST: lightweight template persists read-first sources'
-assert_file_contains "$template" 'Non-goals / constraints' \
-  'G03_TEMPLATE_CONSTRAINTS: lightweight template persists non-goals and constraints'
-assert_file_contains "$template" 'Blocked stop condition|## Checkpoints' \
-  'G03_TEMPLATE_STOP_RULE: lightweight template persists a distinct blocked stop and checkpoints'
-assert_file_contains "$template" 'Documentation impact' \
-  'G03_TEMPLATE_DOCUMENTATION: lightweight template persists documentation impact'
-assert_file_contains "$template" 'Challenger|Challenge receipt' \
-  'G03_TEMPLATE_CHALLENGE: non-trivial contracts record the separate challenge evidence'
+assert_file_contains "$template" 'Desired end state.*observable result' \
+  'G03_TEMPLATE_OUTCOME: lightweight contract names its observable outcome'
+assert_file_contains "$template" 'Scope.*included and excluded paths' \
+  'G03_TEMPLATE_SCOPE: lightweight contract records scope when needed'
+assert_file_contains "$template" '^## Proof$' \
+  'G03_TEMPLATE_CHECKS: lightweight contract names a concise proof surface'
+assert_file_contains "$template" 'Exact command or evidence' \
+  'G03_TEMPLATE_CHECKS: lightweight contract names exact verification evidence'
+assert_file_contains "$template" 'Credible alternatives' \
+  'G03_TEMPLATE_ALTERNATIVES: lightweight contract records material alternatives without a quota'
+assert_file_contains "$template" 'Read first' \
+  'G03_TEMPLATE_READ_FIRST: lightweight contract records sources when useful'
+assert_file_contains "$template" '^## Constraints and boundaries$|\*\*Preserve:\*\*' \
+  'G03_TEMPLATE_CONSTRAINTS: lightweight contract records material preservation constraints'
+assert_file_contains "$template" '^## Completion and stop$|Blocked handoff' \
+  'G03_TEMPLATE_STOP_RULE: lightweight contract has a terminal stop and blocked handoff'
+assert_file_contains "$template" 'Add a checkpoint only when it materially helps review or resumption' \
+  'G03_TEMPLATE_CHECKPOINTS: lightweight checkpoints are conditional on usefulness'
+assert_file_contains "$template" '\*\*Documentation:\*\*' \
+  'G03_TEMPLATE_DOCUMENTATION: lightweight contract records focused documentation impact'
+assert_not_contains "$(cat "$template")" 'Challenge receipt|pre-freeze challenge' \
+  'G03_TEMPLATE_CHALLENGE: lightweight contracts do not require full-tier challenge metadata'
 
 while IFS= read -r artifact; do
   case "$artifact" in ''|'#'*) continue ;; esac

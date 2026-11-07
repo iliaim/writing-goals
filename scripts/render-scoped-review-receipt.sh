@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Render evidence-only receipt for a deterministic presentation or delta review.
 set -euo pipefail
+script_root="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+. "$script_root/shared/sha256.sh"
 
 usage() { printf '%s\n' 'usage: render-scoped-review-receipt.sh --impact REPORT --manifest MANIFEST --scope-kind KIND --challenger-id ID --reviewer-id ID --status STATUS --findings-ref REF --evidence-ref REF --output FILE' >&2; exit 2; }
 fail() { printf 'render-scoped-review-receipt: %s\n' "$1" >&2; exit 1; }
@@ -38,7 +40,7 @@ current="$(jq -r '.current_revision_digest' "$impact")"
 manifest_digest="$(jq -r '.revision_digest' "$manifest")"
 [ "$manifest_digest" = "$current" ] || fail 'manifest digest does not match impact report'
 reviewed="$(jq -c 'if .classification == "delta_review" then .affected_nodes else [] end' "$impact")"
-report_digest="sha256:$(shasum -a 256 "$impact" | awk '{print $1}')"
+report_digest="sha256:$(wg_sha256_file "$impact")"
 receipt="$(jq -n \
   --arg schema 'writing-goals-scoped-review/v1' \
   --arg scope "$scope" \

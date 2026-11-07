@@ -62,131 +62,105 @@ infer a command from a language or framework. Follow `shared/investigate.md`.
 Classify each required fact:
 
 - **MUST-ASK:** user intent, scope, Definition of Done, absolute targets, irreversible choices,
-  and a missing decomposition specification. Stop for an answer, or propose a bounded
+  and any acceptance target that cannot be derived from the request or repository. Stop for an answer, or propose a bounded
   specification and get approval before execution.
 - **DERIVE-then-CONFIRM:** repository facts that can be discovered, such as commands, paths,
   conventions, relative baselines, and candidate execution limits. Read first, record meaningful
   choices, and confirm a choice that changes product behavior or scope.
 
 For a lightweight contract, run a safe, scoped baseline check when practical. For coordinated or
-multi-turn work, after each bounded slice run the named safe validation when practical and record
-its exit/pass signal at that slice's checkpoint. If it is not practical, record the specific reason
-and the next validation gate; never require an expensive, networked, costly, or side-effectful
-command merely to satisfy a rule.
+multi-turn work, validate at meaningful decision or integration points. Record a concise checkpoint
+when it helps someone resume or review the work; do not require a log after every action. Never run
+an expensive, networked, costly, or side-effectful command merely to satisfy a rule.
 A full protected plan requires a host-owned green baseline before maker activation.
 
 ## 4. Author a lightweight contract
 
-Persist one concise contract for normal interactive work, then freeze it with its observed result.
-It contains:
+Persist one concise contract for normal interactive work, then record the observed result. Describe
+the result the user needs, not a prescribed implementation sequence. Keep the contract focused on:
 
-1. six distinct goal-quality sections—**Outcome**, **Verification surface**, **Constraints**,
-   **Boundaries**, **Iteration policy**, and **Blocked stop condition**—each with its own material
- **Given**, completed action/state **When**, and independently observable **Then**; never merge
- one section's criterion into another or replace it with generic prose;
-   for every section, separately name a representative positive scenario, a negative/rejected
-   scenario, and a material edge case. `Not applicable` is allowed only with an evidence-based
-   reason, never as a way to omit scenario analysis;
-2. the exact repository, issue, specification, or other sources to read first;
-3. an outcome whose `Then` names the externally checkable result, rather than an implementation
-   task or an aspiration;
-4. an exact verification surface and pass signal: a test, benchmark, report, artifact, command
-   output, or source material that proves the outcome, plus a specific manual observation when
-   automation cannot establish a criterion;
-5. preservation constraints and explicit non-goals, including unrelated code, dependency,
-   interface, and data changes that are out of scope;
-6. explicit writable and protected paths and the allowed files, tools, data, repositories, and
-   external resources. Repository-local resources are the default; expanding the boundary needs
-   recorded authorization;
-7. an evidence-led iteration policy: after every attempt, retain the hypothesis/action and result,
-   then select the next lowest-risk, highest-evidence action. Repeating a failed action without a
-   new diagnosis is not progress;
-8. a blocked stop condition: when no defensible path remains under the approved limits, stop
-   without claiming success and report attempted paths, evidence, the blocker, and the specific
-   input, access, or decision that would unlock progress;
-9. a documentation-impact decision: the exact documentation to update, or `not applicable` with
-   a reason. User-visible behavior, configuration, interfaces, and operational changes require
-   focused documentation unless a human approves the exception;
-10. relevant inherited repository checks, selected from investigation rather than copied blindly;
-11. credible alternatives considered and why each was rejected;
-12. the observed exit/result after work, or a concise reason it could not be run; and
-13. for non-trivial work, a fresh read-only challenge result recorded before freezing or presenting
-    the contract.
+1. **Outcome** — one externally checkable end state, with acceptance criteria only where they
+   distinguish meaningful success or failure.
+2. **Proof** — exact checks and pass signals that demonstrate the outcome, plus a specific manual
+   observation only when automation cannot prove a material criterion.
+3. **Material limits** — preservation requirements, non-goals, writable paths, or resource
+   boundaries that affect this request. Repository-local resources are the default; ask before
+   widening the boundary.
+4. **Completion and stop** — when the evidence is sufficient to finish and what missing decision,
+   access, or proof requires a human handoff. A blocked handoff reports the blocker and the specific
+   unlock without claiming success.
+5. **Useful context** — exact read-first sources, focused documentation impact, and credible
+   alternatives when they help someone understand or maintain the result. Do not create a quota of
+   artificial sections or alternatives.
+6. **Observed result** — command, exit status, and concise pass signal, or why a relevant check
+   could not run.
 
-Every successful contract treats its Outcome, Verification surface, Constraints, Boundaries, and
-Iteration policy criteria as required. The Blocked stop condition is a mutually exclusive
-non-success branch: its `Then` governs the handoff only after its `Given`/`When` establish that
-no defensible path remains. Record decisions that materially affect behavior, interfaces, data,
-security, verification, or irreversible/external actions.
+For multi-turn work, use evidence to choose the next action and do not repeat a failed attempt without
+a new diagnosis. Record a checkpoint only when it materially helps review or resumption. Do not
+require a running log for routine actions.
 
-Always consider alternatives, but never invent a quota of fake options. Avoid unverifiable criteria
-such as “works correctly”; name the expected output, access decision, file, response, or other
-observable result instead. A lightweight contract is an
-auditable aid to review and resumption, not proof that a maker may self-certify unattended
-completion.
+For code changes, prefer the smallest maintainable change that achieves the requested outcome and
+fits the surrounding code. Consider portability, scalability, modularity, compatibility,
+accessibility, security, performance, and other quality properties only when the changed surface or
+user requirement makes them relevant. Turn a material property into observable acceptance; do not
+add a universal quality checklist. Future-proofing means keeping likely changes inexpensive to
+accommodate, not building extension points for hypothetical needs.
 
-Every contract has one terminal stop rule: stop successfully only when all cumulative criteria and
-required checks pass; stop and return to the user when product input, an absolute target, an
-irreversible/external action, a new dependency, a new ADR or decision record, or a changed objective
-is required. For coordinated or multi-turn work, each checkpoint records the current phase, the
-evidence observed, the next gate, and any blocker; progress updates should be one concise sentence.
-When monitoring a running goal, every user-facing status check follows that same one-sentence
-format and names whether the run remains on track.
-Repeated failure without a new diagnosis or materially different candidate is no-progress, not a
-new iteration.
+Use Given/When/Then or positive, negative, and edge scenarios when they clarify a distinct outcome,
+false-pass risk, compatibility boundary, or safe stop. They are optional formats, not required
+fields for every goal. Keep blocked handling mutually exclusive from success and preserve explicit
+authorization for irreversible, external, or higher-risk actions.
 
-When a host supplies an enforceable budget, a budget stop is incomplete work, not success and not
-a resolved blocker. Stop substantive work and report progress, evidence, the blocker, and the next
-useful step. Do not create a budget field or claim a hard budget when the host cannot measure and
-enforce it.
+A lightweight contract supports review and resumption; it is not lifecycle authority or permission
+for unattended work. A full protected plan remains required for unattended execution or genuinely
+independent executable slices. Record decisions that materially affect behavior, interfaces, data,
+security, verification, or irreversible/external actions. Do not create a new ADR or decision record
+as an implicit deliverable.
+
+Every contract has one terminal stop rule: finish only when the outcome and its required proof pass;
+return to the user when product input, an absolute target, an irreversible/external action, a new
+dependency or decision record, or a changed objective is required. For coordinated work, each status
+update states the current activity, whether work remains on track, and the next meaningful gate.
+Repeated failure without a new diagnosis or materially different candidate is no-progress.
+
+When a host supplies an enforceable budget, a budget stop is incomplete work, not success and not a
+resolved blocker. Do not create a budget field or claim a hard budget when the host cannot measure
+and enforce it.
 
 For `research_design`, maintain a claim-evidence ledger. For each claim, name the source or other
-evidence surface, label the support as `confirmed`, `approximate`, `support-only`, or `blocked`,
-and record the remaining uncertainty. Do not represent an approximate reproduction or supporting
-source as confirmation.
+evidence surface, label the support as `confirmed`, `approximate`, `support-only`, or `blocked`, and
+record the remaining uncertainty. Do not represent approximate or supporting evidence as
+confirmation.
 
-Where a host supports a native goal, its parent-level outcome and acceptance criteria must be
-self-contained, and its final acceptance check must be explicit. It may include one optional
-stable, workspace-relative pointer to the persisted contract or frozen plan for navigation, but
-the pointer cannot replace a criterion, redefine scope, or become lifecycle authority. For a full
-plan, derive the native parent criteria from the frozen `objective_acceptance`; completing child
-slices is intermediate evidence, not the parent outcome.
+Where a host supports a native goal, keep its parent outcome and acceptance criteria
+self-contained, with an explicit final acceptance check. A navigation pointer cannot replace a
+criterion or become lifecycle authority. For a full plan, derive native parent criteria from the
+frozen `objective_acceptance`; child completion is not parent completion.
 
-## 5. Present a reviewable delivery plan before implementation
 
-For work that needs coordination beyond a direct one-shot edit, create one parent **delivery
-objective** and a concise, user-visible plan before making implementation changes. The plan is a
-review packet, not a second goal or a new lifecycle authority. It names the intended user value,
-scope and non-goals, cumulative final acceptance, verification methods, dependencies, risks, and
-the deliverable and gate for each applicable phase:
+## 5. Plan only when coordination needs it
 
-1. **Context and intent** — the active outcome or a resolved decision packet.
-2. **Plan and user review** — the delivery objective, proposed work, alternatives, and review
-   outcome.
-3. **Implementation and integration** — bounded slices that produce concrete evidence.
-4. **Verification and validation** — verification proves the stated criteria; validation confirms
-   the delivered behavior meets the underlying user need.
-5. **Delivery and closure** — final acceptance, authorized handoff or publication where relevant,
-   residual risks or unmet requirements, and durable evidence of the result.
+For a direct one-shot edit, do not create a goal or staged plan unless it adds a useful verification
+boundary. For work that genuinely needs coordination, keep one parent outcome and a concise plan
+that names scope, acceptance evidence, material dependencies, risks, and delivery needs. Describe
+deliverables and required decisions; prescribe sequence only when dependency, safety, or delivery
+requires it. A plan is a navigation and review aid, not lifecycle authority.
 
-Before presenting this packet, obtain a fresh read-only challenge for the exact plan revision. For
-a full-plan packet, render and validate the closed challenge receipt with
-`assets/validate-review-packet.sh`; a missing, failed, stale, or non-independent receipt returns
-the plan to revision and blocks presentation. Then present the packet to the user and give them a
-clear opportunity to approve it, request a revision, change scope, pause, or cancel. Do not start
-implementation until the user has provided a review outcome, unless the task is a direct one-shot
-edit or the user has expressly waived plan review. A user review is ordinary conversational
-authorization for lightweight work; it does not replace the protected approval attestation required
-for a full plan. A phase can enable the next phase, but neither a completed slice nor a completed
-phase can complete the parent delivery objective. Do not create a new ADR or decision record as an
-implicit deliverable; preserve and use an existing one when appropriate, and return to the user
-when a new record needs approval.
+Do not add a plan-approval round trip when the user has clearly authorized the outcome and no
+material choice remains. Ask for review or a decision when scope, acceptance, risk, or ownership is
+materially unresolved, when the user requested review, or before an irreversible or external action.
+Keep full protected-plan human approval and host controls unchanged. A child slice cannot complete
+the parent outcome.
 
-The receipt helper is a deterministic shape and freshness check, not an attestation service. The
-host must bind the challenger to an independently dispatched context and enforce the successful
-validator result before presentation if the workflow is meant to provide a hard barrier. If that
-host integration is unavailable, label the result as a cooperative challenge rather than silently
-overstating the assurance.
+Use an independent challenge when it can resolve material scope, acceptance, or risk uncertainty.
+For a full protected plan, the exact-plan challenge and
+`scripts/validate-review-packet.sh` remain required presentation gates. That script checks receipt
+shape and digest freshness; it does not attest reviewer identity. Without host-owned dispatch and
+validation enforcement, call the challenge cooperative rather than security-backed.
+
+Do not create a new ADR or decision record as an implicit deliverable. Preserve existing decisions
+where appropriate and return to the user when a new record needs approval.
+
 
 ## 6. Author a full protected plan only when needed
 
@@ -208,9 +182,9 @@ The host, not this skill, selects work, dispatches roles, and resumes a run. See
 ## 7. Verify proportionately
 
 For lightweight work, record the exact commands, expected pass signals, and observed exit/result.
-For each bounded slice in coordinated or multi-turn work, record the safe slice-validation result
-or the concrete reason it was deferred and the next gate. Slice validation is incremental evidence,
-not a replacement for cumulative final acceptance or the fresh verifier required by the full tier.
+For coordinated work, record checks at meaningful integration or decision gates. Slice validation
+is useful incremental evidence, not a log requirement for each action and not a replacement for
+cumulative final acceptance or the fresh verifier required by the full tier.
 Retain or link full output when it is useful, and always retain it for a failure or investigation.
 A reviewer may rerun the named commands; a bare “tests passed” claim is never evidence.
 
@@ -246,8 +220,8 @@ least privilege, scoped writable mounts, restricted egress, protected state, and
   intent.
 - The documentation-impact decision and terminal stop rule are explicit.
 - Alternatives were genuinely considered and material choices are recorded.
-- A coordinated delivery plan was presented for user review before implementation, or a valid
-  one-shot/review-waiver exception is recorded.
+- A plan was used only when coordination needed it; user review was requested only for a material
+  decision, unresolved intent, higher-risk action, or an explicit user request.
 - Lightweight evidence names exact commands and observed results; full-tier evidence is rerun
   independently.
 - A full plan has approval, preflight, protected state, and fresh verification before completion.

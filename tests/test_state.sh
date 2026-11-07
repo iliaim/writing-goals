@@ -135,17 +135,52 @@ mkdir -p "$race_authority"
 chmod 700 "$race_authority"
 cp "$fixture" "$race_authority/bootstrap.env"
 race_call() {
-  bash "$writer" --authority "$race_authority" --identity 20260729-GV53BZ --plan p01 --run run-g04-fixture --expected-generation 0 --expected-digest sha256:pending-fixture --next-state implementing --candidate candidate-race
+  local race_candidate=$1
+  bash "$writer" --authority "$race_authority" --identity 20260729-GV53BZ --plan p01 --run run-g04-fixture --expected-generation 0 --expected-digest sha256:pending-fixture --next-state implementing --candidate "$race_candidate"
 }
-race_call >"$TEST_TMP/race-one.out" 2>"$TEST_TMP/race-one.err" & race_one=$!
-race_call >"$TEST_TMP/race-two.out" 2>"$TEST_TMP/race-two.err" & race_two=$!
+race_hold="$TEST_TMP/race-lock-held"
+race_release="$TEST_TMP/race-release-lock"
+WG_TEST_HOLD_AFTER_LOCK_FILE="$race_hold" WG_TEST_RELEASE_LOCK_FILE="$race_release" \
+  race_call candidate-race-one >"$TEST_TMP/race-one.out" 2>"$TEST_TMP/race-one.err" & race_one=$!
+race_wait_ticks=0
+while [ ! -e "$race_hold" ] && kill -0 "$race_one" 2>/dev/null && [ "$race_wait_ticks" -lt 100 ]; do
+  sleep 0.05
+  race_wait_ticks=$((race_wait_ticks + 1))
+done
+race_hold_observed=false
+race_two_status=2
+if [ -e "$race_hold" ]; then
+  race_hold_observed=true
+  race_call candidate-race-two >"$TEST_TMP/race-two.out" 2>"$TEST_TMP/race-two.err"
+  race_two_status=$?
+else
+  : > "$TEST_TMP/race-two.out"
+  printf '%s\n' 'contender was not run because lock holder did not reach its hold point' > "$TEST_TMP/race-two.err"
+fi
+: > "$race_release"
 wait "$race_one"; race_one_status=$?
-wait "$race_two"; race_two_status=$?
-race_wins=0
-[ "$race_one_status" -eq 0 ] && race_wins=$((race_wins + 1))
-[ "$race_two_status" -eq 0 ] && race_wins=$((race_wins + 1))
 TEST_COUNT=$((TEST_COUNT + 1))
-if [ "$race_wins" -eq 1 ]; then pass 'G04_RACE_ONE_WINNER: exactly one stale-preimage writer wins'; else fail "G04_RACE_ONE_WINNER: expected one winner, got $race_wins"; fi
+if [ "$race_hold_observed" = true ] && [ "$race_one_status" -eq 0 ] && [ "$race_two_status" -ne 0 ] &&
+  grep -Fq 'run is busy' "$TEST_TMP/race-two.err"; then
+  pass 'G04_RACE_ONE_WINNER: a concurrent stale-preimage writer cannot pass the held lock'
+else
+  fail "G04_RACE_ONE_WINNER: expected holder success and contender lock rejection (holder=$race_one_status contender=$race_two_status held=$race_hold_observed)"
+  printf 'holder stdout:\n'; cat "$TEST_TMP/race-one.out" >&2
+  printf 'holder stderr: '; cat "$TEST_TMP/race-one.err" >&2
+  printf 'contender stdout:\n'; cat "$TEST_TMP/race-two.out" >&2
+  printf 'contender stderr: '; cat "$TEST_TMP/race-two.err" >&2
+  if [ -f "$race_authority/run-state.env" ]; then cat "$race_authority/run-state.env" >&2; else printf '%s\n' 'final record missing' >&2; fi
+fi
+race_call candidate-race-stale >"$TEST_TMP/race-stale.out" 2>"$TEST_TMP/race-stale.err"
+race_stale_status=$?
+if [ "$race_stale_status" -ne 0 ] && grep -Fq 'stale CAS preimage' "$TEST_TMP/race-stale.err"; then
+  pass 'G04_RACE_STALE_PREIMAGE: later retry rejects the consumed generation and digest'
+else
+  fail "G04_RACE_STALE_PREIMAGE: expected stale preimage rejection, got exit $race_stale_status"
+  printf 'stale retry stdout:\n'; cat "$TEST_TMP/race-stale.out" >&2
+  printf 'stale retry stderr: '; cat "$TEST_TMP/race-stale.err" >&2
+  if [ -f "$race_authority/run-state.env" ]; then cat "$race_authority/run-state.env" >&2; else printf '%s\n' 'final record missing' >&2; fi
+fi
 
 # Failures in review may only re-enter implementation with a materially new
 # candidate.  The unchanged candidate blocks rather than creating a loop.
@@ -209,7 +244,7 @@ env WG_TEST_HOLD_AFTER_LOCK_FILE="$interrupt_hold" WG_TEST_RELEASE_LOCK_FILE="$i
 interrupted_pid=$!
 hold_seen=false
 hold_attempt=0
-while [ "$hold_attempt" -lt 40 ]; do
+while [ "$hold_attempt" -lt 100 ]; do
   if [ -f "$interrupt_hold" ]; then hold_seen=true; break; fi
   sleep 0.05
   hold_attempt=$((hold_attempt + 1))

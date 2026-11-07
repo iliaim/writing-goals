@@ -2,6 +2,7 @@
 # Foreground, single-flight Codex continuation supervisor for a protected run.
 # It deliberately has no daemon, cron, --last, shell-command, or fixture input.
 set -u
+. "$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)/shared/sha256.sh"
 set -o pipefail
 
 die() { printf '%s\n' "codex-continuation: $*" >&2; exit 1; }
@@ -214,7 +215,7 @@ while :; do
   sequence=$((state_sequence + 1))
   sequence_name=$(printf '%06d' "$sequence")
   prompt="Protected continuation for $identity/$plan/$run: resume $cursor as $role. The parent is non-terminal; do not select another node or declare the parent complete."
-  prompt_sha256=$(printf '%s' "$prompt" | shasum -a 256 | awk '{print $1}')
+  prompt_sha256=$(printf '%s' "$prompt" | wg_sha256_stdin)
   append_receipt "${sequence_name}-wake-intent" 'kind=wake-intent' "sequence=$sequence" "cursor=$cursor" "role=$role" "pre_core_sha256=$core_hash" "prompt_sha256=$prompt_sha256"
   intent_hash=$last_receipt_hash
   write_state inflight "$sequence" "$state_no_progress" "$core_hash" "$transition" "$intent_hash"

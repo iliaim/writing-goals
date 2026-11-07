@@ -44,6 +44,6 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          set -- install.sh assets/*.sh scripts/*.sh tests/*.sh
+          set -- install.sh assets/*.sh scripts/*.sh shared/*.sh tests/*.sh benchmarks/*.sh benchmarks/scenarios/*/evaluate.sh
           shellcheck --severity=error --exclude=SC2294 "$@"
           printf '%s\n' 'SHELLCHECK_STATUS=PASSED'

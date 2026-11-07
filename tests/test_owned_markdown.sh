@@ -13,14 +13,14 @@ expected_inventory="$TEST_TMP/g12-markdown-inventory.expected.nul"
 
 git -C "$REPO_DIR" ls-files -z -- '*.md' > "$actual_inventory"
 tr '\n' '\0' < "$inventory_paths_fixture" > "$expected_inventory"
-actual_digest="$(shasum -a 256 "$actual_inventory" | awk '{print $1}')"
+actual_digest="$(wg_sha256_file "$actual_inventory")"
 expected_digest="$(awk 'NR == 1 { print $1 }' "$digest_fixture" 2>/dev/null)"
 oracle_inventory_digest="$({
   for path in tests/test_docs.sh tests/test_legacy_public.sh tests/test_owned_markdown.sh tests/fixtures/docs/markdown-inventory.paths tests/fixtures/docs/markdown-inventory.sha256 tests/fixtures/docs/red-contracts.txt; do
     printf '%s\0' "$path"
     cat "$REPO_DIR/$path"
   done
-} | shasum -a 256 | awk '{print $1}')"
+} | wg_sha256_stdin)"
 expected_binding="$(awk 'NR == 1 { print $1 }' "$binding_fixture" 2>/dev/null)"
 
 TEST_COUNT=$((TEST_COUNT + 1))

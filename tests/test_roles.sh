@@ -56,6 +56,13 @@ while IFS=$'\t' read -r role assertion_id contract_pattern; do
   assert_file_contains "$codex" "$contract_pattern" "$assertion_id: Codex $role wrapper preserves the contract"
 done < "$role_fixture"
 
+assert_file_contains "$REPO_DIR/assets/roles/writing-goals-reviewer.md" \
+  'smallest maintainable solution.*avoidable complexity|avoidable complexity.*smallest maintainable solution' \
+  'G03_REVIEWER_CODE_HEALTH: reviewer checks design fit and avoidable complexity'
+assert_file_contains "$REPO_DIR/assets/roles/writing-goals-reviewer.md" \
+  'quality properties only when the changed surface' \
+  'G03_REVIEWER_RELEVANT_QUALITIES: reviewer considers quality attributes only when applicable'
+
 assert_file_contains "$roles_doc" 'planner.*challenger.*(one|single).*preapproval.*DAG|preapproval.*DAG.*planner.*challenger' \
   'G03_PREAPPROVAL_DAG_REVIEW: planner and challenger jointly review one decomposition/DAG before approval'
 assert_file_contains "$roles_doc" 'standalone_slice.*parent_objective|parent_objective.*standalone_slice' \

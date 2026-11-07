@@ -19,7 +19,7 @@ manifest() {
     jq -n --arg objective "$objective" --arg a "$a_digest" --argjson complete "$complete" '{schema:"writing-goals-review-manifest/v1",revision_digest:"",objective_digest:$objective,acceptance_digest:"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",policy_digest:"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",toolchain_digest:"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",dependency_graph_complete:$complete,nodes:[{id:"a",semantic_digest:$a,command_digest:"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",toolchain_digest:"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",policy_digest:"sha256:1111111111111111111111111111111111111111111111111111111111111111",dependencies:[]},{id:"b",semantic_digest:"sha256:2222222222222222222222222222222222222222222222222222222222222222",command_digest:"sha256:3333333333333333333333333333333333333333333333333333333333333333",toolchain_digest:"sha256:4444444444444444444444444444444444444444444444444444444444444444",policy_digest:"sha256:5555555555555555555555555555555555555555555555555555555555555555",dependencies:["a"]}]}' > "$file"
   fi
   raw="$(jq -cS 'del(.revision_digest)' "$file")"
-  digest="sha256:$(printf '%s' "$raw" | shasum -a 256 | awk '{print $1}')"
+  digest="sha256:$(printf '%s' "$raw" | wg_sha256_stdin)"
   jq --arg digest "$digest" '.revision_digest=$digest' "$file" > "$file.next"
   mv "$file.next" "$file"
 }

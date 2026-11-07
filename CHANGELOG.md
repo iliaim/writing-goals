@@ -14,11 +14,6 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Added
 
-- A six-part native-goal contract for Codex: separately testable Outcome, Verification surface,
-  Constraints, Boundaries, Iteration policy, and Blocked stop condition, each with independent
-  Given/When/Then criteria plus separate positive, negative, and edge scenarios. The contract
-  defaults resources to the local repository, records evidence-led next actions, treats an enforced
-  budget stop as incomplete, and requires a complete blocked handoff.
 - Materially ambiguous native goals now require a plain-English understanding check before the goal
   is set; clear user intent proceeds without redundant confirmation. Research-design contracts now
   include a claim-evidence ledger with explicit support states.
@@ -28,10 +23,6 @@ will follow Semantic Versioning once the public compatibility surface is declare
   SHA-256 digest, so accidental vector edits fail deterministically before scoring.
 - Product version and source-revision metadata in portable bundles and installed copies, plus
   explicit offline status and upstream update checks.
-- Native-goal completion-contract formats for Codex and Claude Code with bounded scope,
-  cumulative Given/When/Then criteria, exact automated evidence, and explicit manual proof where
-  automation is insufficient. A single optional `Details` pointer aids navigation but never
-  substitutes for parent-level acceptance or lifecycle authority.
 - A protected, foreground Codex continuation controller with exact-session resume, pinned trusted
   tools, sandbox isolation, durable chained receipts, a single-flight lease, and an enforceable
   no-progress stop.
@@ -54,6 +45,14 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Fixed
 
+- Installed the bundled Claude role definitions at their documented user-level agent location and
+  included them in explicit refresh backups; full-tier Claude roles are available after installing
+  the skill bundle.
+- Rejected non-canonical write paths and maker/oracle ancestor overlaps in protected-plan linting.
+- Applied the documented `shasum`/`sha256sum` portability fallback consistently across shipped
+  hashing paths.
+- Clarified that command-manifest preflight is advisory unless the host derives and binds it to the
+  frozen plan, and documented the macOS-only Codex continuation boundary.
 - Bound both Stop-hook gates to a strict protected preflight receipt, rejecting caller-supplied,
   malformed, missing, and stale verification surfaces before acceptance commands run.
 - Tightened full-plan linting so evidence commands, dependencies, alternative decisions, task-class
@@ -68,10 +67,10 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Changed
 
-- Aligned the Codex and Claude native-goal adapters on the same six independently evaluated
-  sections. Successful completion now requires the Outcome, Verification surface, Constraints,
-  Boundaries, and Iteration-policy evidence; a Blocked stop condition is explicitly a mutually
-  exclusive non-success handoff. Public worked examples follow the same complete contract.
+- Replaced the universal six-part, scenario-matrix goal contract with a concise outcome, useful proof,
+  material limits, and completion or human-stop evidence for ordinary interactive work. Supporting
+  context and scenario formats are conditional; protected plans remain required for unattended or
+  genuinely independent executable multi-slice work.
 - Aligned lightweight and full-tier guidance around proportional verification, genuinely independent
   multi-slice work, and only host-enforceable time or cost limits.
 - Reorganized the README around user outcomes, first use, proof, scope, and trust boundaries.

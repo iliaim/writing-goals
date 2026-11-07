@@ -11,7 +11,7 @@ contract. It does not configure unattended execution automatically.
 
 | Platform | Invoke | Install target |
 |---|---|---|
-| Claude Code | `/writing-goals` | `~/.claude/skills/writing-goals` |
+| Claude Code | `/writing-goals` | `~/.claude/skills/writing-goals` and namespaced role files in `~/.claude/agents/` |
 | Codex | `$writing-goals` or `/skills` | `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals` |
 
 The method is platform-neutral. The ready-to-use adapters in this repository support these two
@@ -46,6 +46,9 @@ The installer refuses an occupied target unless it already contains an identical
 bundle. It has no force-overwrite option: inspect and manually replace only the exact target if an
 upgrade must replace user-owned content.
 
+Claude role definitions are installed in the user-level `~/.claude/agents/` directory and are
+available across that user's projects. The installer preserves unrelated agent files.
+
 ## Make a first request
 
 In Codex:
@@ -64,29 +67,29 @@ repository for the exact acceptance command, keep existing CI green, record the 
 and pass signal, and escalate if the same check fails twice without progress.
 ```
 
-Review the resulting contract before execution. Product scope, irreversible choices, and absolute
-targets must come from you; repository paths and commands should come from investigation. For any
-non-trivial coordinated plan, the challenger must review the exact revision before the review
-packet is shown to you; a failed or stale challenge returns the plan for revision.
+Keep product scope, irreversible choices, and absolute targets grounded in your instructions; derive
+repository paths and commands from investigation.
+
+Clear, already-authorized interactive work can proceed without another approval round trip.
+Ask for a decision when a material outcome, scope, acceptance, ownership, or risk is unresolved, when
+you ask for review, or before an irreversible or external action.
+
+For unattended execution or genuinely independent executable multi-slice work, use a full protected
+plan. The challenger reviews the exact plan revision before the review packet is shown. A missing,
+stale, or failed challenge returns the plan for revision.
 
 ## Check the result
 
-A well-formed contract names:
+For multi-turn interactive work, keep the contract concise and include what this request needs:
+the outcome, useful proof, material limits, and the evidence that completes the work or requires a
+human handoff. Add read-first sources, documentation impact, alternatives, and checkpoints when they
+help someone make, review, or resume the work. Record the exact check and observed result when a
+relevant check runs; explain when it cannot run. Given/When/Then and positive, negative, or edge
+scenarios are optional formats for distinct acceptance conditions or risks, not required fields for
+every goal. A direct one-shot edit that needs no coordination does not need a persisted contract.
 
-1. one observable outcome;
-2. the exact sources to read first;
-3. explicit non-goals and constraints;
-4. an exact, copy-pasteable acceptance command;
-5. the specific exit code, string, or number that means success;
-6. paths that may and may not change;
-7. a documentation-impact decision;
-8. a terminal success stop, human-needed stop, and no-progress rule;
-9. inherited repository checks;
-10. observed exit/result evidence, with full output retained or linked when useful; and
-11. checkpoint evidence for coordinated or multi-turn work.
-
-If any of these are missing, revise the contract before running it.
-
+Use the full protected plan only for unattended execution or genuinely independent executable
+multi-slice work. Its approval, challenge, preflight, and host-control requirements remain in force.
 For a full-plan review packet, use the installed `assets/render-planning-receipt.sh` to record the
 separate challenger result, then run `assets/validate-review-packet.sh`. Do not present the packet
 until that command exits 0 and reports the exact plan digest.
@@ -115,7 +118,8 @@ bash scripts/refresh-local.sh --status
 bash scripts/refresh-local.sh --check-updates
 ```
 
-`--status` is offline and reports the source plus installed Claude/Codex version and revision.
+`--status` is offline and reports the source, installed Claude/Codex version and revision, and
+whether each installed role definition matches the checkout.
 `--check-updates` explicitly contacts the configured Git upstream but never pulls or installs.
 When it reports an update is available, run the explicit local refresh command:
 
@@ -136,12 +140,17 @@ definition's hash; Claude projects should likewise review project hook changes.
 First inspect the exact installed copy:
 
 ```bash
-find "$HOME/.claude/skills/writing-goals" -type l -print
-find "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals" -type l -print
+for path in \
+  "$HOME/.claude/skills/writing-goals" \
+  "$HOME/.claude/agents"/writing-goals-*.md \
+  "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals" \
+  "${CODEX_HOME:-$HOME/.codex}/agents"/writing-goals-*.toml; do
+  if [ -e "$path" ] || [ -L "$path" ]; then ls -ld "$path"; fi
+done
 ```
 
-Then remove only the confirmed `writing-goals` target using your normal file-management workflow.
-Do not recursively remove a parent skills directory.
+Then remove only the confirmed `writing-goals` skill directories and namespaced role files using
+your normal file-management workflow. Do not recursively remove a parent skills or agents directory.
 
 ## Next
 

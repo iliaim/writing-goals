@@ -48,6 +48,17 @@ particular, validate embedded shell, JavaScript, and `jq` payloads after their f
 written. The challenger reviews scope, semantics, and safety; it is not the first parser for a
 command that the author could have checked locally.
 
+`maker_paths` and `oracle_paths` are unquoted, literal, repo-relative paths, not shell globs.
+Reject quoted paths, YAML tags or anchors, leading YAML indicators, YAML-coercible scalar values,
+flow-list ambiguous paths such as trailing colons, absolute paths, whitespace, `.` or `..`
+components, repeated separators, trailing separators, and glob characters. A declared directory
+covers its descendants; the linter rejects equal or ancestor/descendant maker/oracle paths anywhere
+in the DAG, checks existing directory symlinks and same-file targets, and rejects paths that resolve
+outside the repository. It cannot prove aliases for paths that do not exist yet.
+A host that dispatches a full plan must resolve filesystem-equivalent aliases, including symlinks,
+case aliases, and Unicode normalization where
+the target volume treats them as equivalent, and escalate if it cannot establish disjoint ownership.
+
 For an interactive revision with explicit node metadata, classify the change before asking for a
 new substantive review. `scripts/review-impact.sh` compares the closed-world
 `writing-goals-review-manifest/v1`: presentation-only changes reuse prior evidence, a changed node
@@ -59,6 +70,10 @@ cycles. Scoped receipts are evidence-only and cannot approve, activate, close, o
 Verification commands use `writing-goals-command-manifest/v1` and the argv-only
 `scripts/preflight-verification-commands.sh`. It resolves executables and syntax-checks only
 supported `bash|sh|zsh -n` forms; it never executes arbitrary commands or treats prose as proof.
+The host derives that manifest from the frozen plan's exact `execution_recipe.evidence` entries and
+binds its digest to the frozen plan before treating a passing preflight as a hard gate. The shipped
+helper validates the manifest itself; it does not compare it with a plan. Without that host binding,
+its output is cooperative preflight evidence only.
 
 The receipt fields are not trusted provenance by themselves. The host owns independent dispatch
 identity and must enforce the validator on the presentation path for this to be a hard gate; absent

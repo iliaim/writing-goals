@@ -96,9 +96,9 @@ write_protected "$profile" \
   '(version 1)' '(allow default)' "(deny file-read* (subpath \"$authority\"))" "(deny file-write* (subpath \"$authority\"))" "(deny file-write* (subpath \"$tool_root\"))"
 
 configure() {
-  runtime_hash="$(shasum -a 256 "$runtime" | awk '{print $1}')"
-  controller_hash="$(shasum -a 256 "$controller" | awk '{print $1}')"
-  advance_hash="$(shasum -a 256 "$advance" | awk '{print $1}')"
+  runtime_hash="$(wg_sha256_file "$runtime")"
+  controller_hash="$(wg_sha256_file "$controller")"
+  advance_hash="$(wg_sha256_file "$advance")"
   write_protected "$authority/continuation.env" \
     'identity=20260729-GV53BZ' 'plan=p01' 'run=run-g07-fixture' \
     'session_id=123e4567-e89b-12d3-a456-426614174000' "workspace=$workspace" \
@@ -124,8 +124,8 @@ assert_file_contains "$TEST_TMP/isolation.log" '^tool-denied$' 'G07_CONTINUATION
 assert_path_absent "$authority/maker-tamper" 'G07_CONTINUATION_ISOLATION: authority content remains unchanged by child'
 assert_file_contains "$authority/continuation-receipts/000001-wake-intent.env" '^kind=wake-intent$' 'G07_CONTINUATION_RECEIPT_INTENT: durable intent precedes the child invocation'
 assert_file_contains "$authority/continuation-receipts/000001-blocked.env" '^reason=no-progress-cap$' 'G07_CONTINUATION_NO_PROGRESS: terminal receipt names the enforceable no-progress stop'
-intent_hash="$(shasum -a 256 "$authority/continuation-receipts/000001-wake-intent.env" | awk '{print $1}')"
-exit_hash="$(shasum -a 256 "$authority/continuation-receipts/000001-wake-exit.env" | awk '{print $1}')"
+intent_hash="$(wg_sha256_file "$authority/continuation-receipts/000001-wake-intent.env")"
+exit_hash="$(wg_sha256_file "$authority/continuation-receipts/000001-wake-exit.env")"
 assert_file_contains "$authority/continuation-receipts/000001-wake-exit.env" "^previous_receipt_sha256=$intent_hash$" 'G07_CONTINUATION_RECEIPT_CHAIN: exit binds the durable wake intent'
 assert_file_contains "$authority/continuation-receipts/000001-blocked.env" "^previous_receipt_sha256=$exit_hash$" 'G07_CONTINUATION_RECEIPT_CHAIN: block binds the durable wake exit'
 
@@ -147,7 +147,7 @@ hold_ticks=0
 while [ ! -e "$hold_file" ] && [ "$hold_ticks" -lt 100 ]; do sleep 0.05; hold_ticks=$((hold_ticks + 1)); done
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ -e "$hold_file" ]; then pass 'G07_CONTINUATION_ADVANCE: helper stages only while the isolated child is live'; else fail 'G07_CONTINUATION_ADVANCE: controller did not reach the isolated child'; fi
-pre_core_hash="$(shasum -a 256 "$authority/core-state.env" | awk '{print $1}')"
+pre_core_hash="$(wg_sha256_file "$authority/core-state.env")"
 cp "$authority/core-state.env" "$authority/core-next.env"
 sed -i.bak -e 's/^role=.*/role=not-a-valid-role/' \
   -e 's/^transition_generation=.*/transition_generation=2/' \
@@ -157,7 +157,7 @@ chmod 600 "$authority/core-next.env"
 run_command bash "$advance" --authority "$authority" --identity 20260729-GV53BZ --plan p01 --run run-g07-fixture --expected-core-sha256 "$pre_core_hash"
 assert_nonzero 'G07_CONTINUATION_ADVANCE: invalid staged cursor is rejected before installation'
 TEST_COUNT=$((TEST_COUNT + 1))
-if [ "$(shasum -a 256 "$authority/core-state.env" | awk '{print $1}')" = "$pre_core_hash" ]; then pass 'G07_CONTINUATION_ADVANCE: rejected staging leaves live authority unchanged'; else fail 'G07_CONTINUATION_ADVANCE: rejected staging changed live authority'; fi
+if [ "$(wg_sha256_file "$authority/core-state.env")" = "$pre_core_hash" ]; then pass 'G07_CONTINUATION_ADVANCE: rejected staging leaves live authority unchanged'; else fail 'G07_CONTINUATION_ADVANCE: rejected staging changed live authority'; fi
 assert_file_contains "$authority/core-next.env" '^role=not-a-valid-role$' 'G07_CONTINUATION_ADVANCE: rejected staging remains non-authoritative'
 cp "$authority/core-state.env" "$authority/core-next.env"
 sed -i.bak -e 's/^node_states=.*/node_states=G01-DISCOVERY:done,G02-INTEGRATION:reviewing/' \

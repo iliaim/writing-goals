@@ -31,57 +31,51 @@ independently executable multi-slice work.
 flowchart TD
     accTitle: Goal execution loop
     accDescr {
-      Session context leads to goal resolution, investigation, and a reviewable delivery plan.
-      After user review, a maker implements bounded slices and checking records the evidence.
-      Verification and validation precede authorized delivery and closure.
+      Resolve the intended outcome and choose the lightest useful assurance.
+      Normal interactive work records proof; unattended and independent multi-slice work keeps protected controls.
     }
-    A(["Session context + user message"]) --> B["Resolve the parent objective<br/>or present a decision packet"]
-    B --> C["Investigate<br/>real commands, tests, CI, working tree"]
-    C --> D["Write the delivery plan<br/>scope · phases · checks · alternatives"]
-    D --> E{"User review<br/>approve · revise · pause · cancel"}
+    A(["User request + session context"]) --> B["Resolve outcome and proof"]
+    B --> C{"Choose the lightest useful tier"}
 
-    subgraph maker ["MAKER — may change code"]
-        F["Implement and integrate<br/>one bounded slice"]
+    subgraph lightweight ["NORMAL INTERACTIVE WORK"]
+        D["Concise outcome, proof, and material limits"]
+        E["Complete work and record observed result"]
+        D --> E
     end
 
-    subgraph checker ["FRESH CHECKER — may not change code"]
-    G{"Verify and validate<br/>record evidence / full-tier rerun"}
+    subgraph protected ["UNATTENDED OR INDEPENDENT MULTI-SLICE WORK"]
+        F["Approved plan, green preflight, and sandbox"]
+        G["Host-owned lifecycle and bounded execution"]
+        H{"Fresh acceptance check"}
+        F --> G --> H
     end
 
-    E -->|"approved or expressly waived"| F
-    E -->|revise| D
-    E -->|"pause or cancel"| I(["Needs human"])
-    F --> G
-    G -->|green| H(["Deliver and close<br/>evidence and follow-up recorded"])
-    G -->|"red, iteration cap remains"| F
-    G -->|"unclear, repeated red, or<br/>protected gate failure"| I
+    C --> D
+    C --> F
+    E --> I(["Outcome and evidence recorded"])
+    H -->|pass| I
+    H -->|"red, retry remains"| G
+    H -->|"decision or protected gate needed"| J(["Human decision"])
 
-    style maker stroke:#6366f1,stroke-width:2px
-    style checker stroke:#b45309,stroke-width:2px
+    style lightweight stroke:#6366f1,stroke-width:2px
+    style protected stroke:#b45309,stroke-width:2px
     classDef entry fill:#f1f5f9,stroke:#94a3b8,color:#0f172a
     classDef step fill:#eef2ff,stroke:#818cf8,color:#312e81
     classDef check fill:#fef3c7,stroke:#f59e0b,color:#78350f
     classDef done fill:#dcfce7,stroke:#22c55e,color:#14532d
     classDef halt fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
     class A entry
-    class B,C,D,F step
-    class E,G check
-    class H done
-    class I halt
+    class B,D,E,F,G step
+    class C,H check
+    class I done
+    class J halt
 ```
 
-In text: resolve the outcome from the session, investigate the real repository, and present one
-reviewable end-to-end delivery plan before implementation. After approval (or an explicit review
-waiver for a direct task), the maker implements bounded slices, then records exact verification and
-validation evidence before authorized delivery and closure. A reviewer may rerun checks when
-proportionate; a full-tier checker must rerun them. Repeated red or an unclear decision stops for a
-human, while full-tier hosts enforce a protected iteration cap.
-
-The separation is the point. A maker can announce success, but the announcement never advances the
-goal — only a rerun of the pre-written command does, and its observed result is what gets
-recorded. Keep or link full output for failures and when it helps diagnosis.
-Investigation and contract authoring come before either role is assigned, so they sit outside both
-lanes.
+In text: define the outcome and proof, then use the least coordination that protects it. Ordinary
+interactive work needs a concise contract and observed verification result. Unattended or genuinely
+independent multi-slice work adds explicit approval, preflight, sandboxing, host-owned lifecycle, and
+fresh acceptance verification. Report a human decision only for material ambiguity or a protected
+gate failure.
 
 When a reviewed plan changes, the shipped impact tools can preserve unaffected evidence: formatting
 only is reused, a local change reviews its reverse dependency closure, and global or ambiguous
@@ -102,87 +96,16 @@ Ordinary prompts describe work, but they rarely define a trustworthy end state:
 
 ## Worked example
 
-A vague request:
-
-> Improve the authentication tests.
-
-Becomes a bounded contract:
+A useful goal states the result and the evidence that proves it. Keep it that short when extra
+structure would not add clarity:
 
 ```text
-Objective:     reject expired sessions with a regression-tested authentication change
-Read first:    AGENTS.md, src/auth/, tests/auth/
-
-## Outcome
-Given:         expired-session handling is the authentication baseline
-When:          the focused change is complete
-Then:          expired sessions are rejected
-Positive scenario: an expired session is rejected
-Negative scenario: a malformed session remains rejected safely
-Edge case:    a session expiring during validation is rejected
-
-## Verification surface
-Evidence:       bash tests/auth/run.sh and bash tests/run.sh
-Given:          the focused test exercises expiry behavior
-When:           both commands run after the change
-Then:           auth tests exit 0 with "PASS: 12 scenarios" and the full suite exits 0 with no FAIL lines
-Positive scenario: the expiry fixture reports its named pass signal
-Negative scenario: a broken expiry path produces a nonzero focused test
-Edge case:    unavailable test infrastructure blocks completion rather than passing by proxy
-
-## Constraints
-Given:          tests/auth/ and existing authentication behavior are protected
-When:           Codex changes src/auth/
-Then:           no test is weakened and no dependency is added
-Positive scenario: the unchanged test passes after the bounded code edit
-Negative scenario: editing or narrowing the acceptance test is rejected
-Edge case:    an incompatible auth-storage change needs separate approval
-
-## Boundaries
-Given:          src/auth/ and repository-local tests are sufficient
-When:           Codex investigates, changes, or verifies
-Then:           only src/auth/ and repository-local tools are used
-Positive scenario: the code edit stays in src/auth/
-Negative scenario: a new dependency or external system is refused
-Edge case:    a generated local test artifact remains under the test path
-
-## Iteration policy
-Given:          a test result exists
-When:           choosing the next action
-Then:           record hypothesis, change, and result; choose the next lowest-risk, highest-evidence action
-Positive scenario: a focused failure identifies a bounded source edit
-Negative scenario: the same failure without a new diagnosis stops and reassesses
-Edge case:    conflicting test output requires a reproducing check first
-
-## Blocked stop condition
-Given:          no defensible in-bound code or test path remains
-When:           that condition is evidenced
-Then:           report attempted paths, evidence, blocker, and the input or decision that unlocks progress without claiming success
-Positive scenario: unavailable required test access after approved recovery paths produces the complete handoff
-Negative scenario: a defensible next diagnosis means continue, not blocked
-Edge case:    a budget limit reports incomplete progress and the next useful step
-
-Document:      no documentation path is authorized or required for this code-only slice; derive or obtain an approved target before a separate documentation slice
-Details (optional): goals/expired-session.md
-Checkpoint:    current phase=implementation; exact evidence observed=bash tests/auth/run.sh exited 0 and reported "PASS: 12 scenarios"; next gate=bash tests/run.sh; blocker/decision needed=none
-Alternatives:  edit tests/auth/ or broaden the change beyond src/auth/ -- rejected because the acceptance surface must remain protected and the scope is bounded
-Stop when:     Outcome, Verification surface, Constraints, Boundaries, and Iteration policy proof pass, or the Blocked stop condition is evidenced and its non-success handoff is reported
+Outcome: expired sessions are rejected.
+Proof: `bash tests/auth/run.sh` exits 0 and reports "ok: expired session rejected".
+Constraint: preserve the existing session format and regression tests.
 ```
 
-The checker then returns evidence a third party can re-derive, not a summary:
-
-```console
-$ bash tests/auth/run.sh; echo "exit=$?"
-...
-PASS: 12 scenarios
-exit=0
-$ bash tests/run.sh; echo "exit=$?"
-...
-exit=0
-```
-
-The exact paths and commands must come from the target repository. An agent must investigate
-rather than copy this example blindly. See [Examples](docs/examples.md) for complete patterns and
-anti-patterns.
+[Examples](docs/examples.md) contains complete contracts for work that needs more context.
 
 ## Quick start
 
@@ -223,21 +146,18 @@ request.
 > This repository is not a sandbox, general scheduler, autonomous DAG runner, or substitute for
 > product decisions. Its Codex adapter includes one bounded foreground continuation supervisor for
 > an already-approved protected run; it does not install a daemon, cron service, or recovery
-> service. The host remains responsible for the sandbox, protected authority, and restart handling.
+> service. That shipped supervisor currently requires macOS `sandbox-exec`; Linux hosts need their
+> own verified continuation supervisor and OS sandbox. The host remains responsible for the
+> sandbox, protected authority, and restart handling. See the [security model](docs/security-model.md).
 
 ## The delivery path
 
-1. **Triage** whether a goal is useful and resolve its parent outcome from session context.
-2. **Investigate** repository guidance, implementation, tests, CI, and the working tree.
-3. **Plan and review** the outcome, scope, phases, evidence, risks, and delivery closure before
-   implementation. For non-trivial plans, a separate read-only challenger must pass the exact revision before the human review packet is presented.
-4. **Implement and integrate** bounded slices only after the user approves the plan, unless a
-   direct task has an explicit review waiver.
-5. **Verify and validate** the stated criteria and the underlying user need.
-6. **Deliver and close** with authorized handoff or publication, residual risks, and durable
-   evidence.
-7. **Apply autonomy by blast radius**, recording reversible choices and stopping for external or
-   irreversible actions.
+A goal centers on the end result, proof, and material constraints. Leave the implementation approach
+open unless order is a real dependency or safety requirement. Use a coordination plan only when it
+helps manage dependencies, safety boundaries, integration, or delivery.
+
+Ask for a decision only when outcome, scope, acceptance, ownership, or risk is materially unresolved,
+when the user asks for review, or before an irreversible or external action. Clear, already-authorized work can proceed without another plan-approval round trip. Full protected plans retain their explicit approval, preflight, sandbox, host-owned lifecycle, and fresh verification requirements.
 
 [`shared/method.md`](shared/method.md) is the canonical policy. The README and guides summarize
 reader journeys and link to it; they do not replace it.
@@ -266,6 +186,7 @@ plan and evidence artifacts are untrusted and cannot become lifecycle authority.
 | Non-interactive entrypoint | `claude -p` | `codex exec` |
 | Project Stop-hook location | `.claude/settings.json` | `.codex/hooks.json` or `.codex/config.toml` |
 | Repository root supplied by | `CLAUDE_PROJECT_DIR` | Hook input `cwd` |
+| Protected foreground continuation | Not shipped | macOS only (`sandbox-exec`) |
 | Shipped adapter | [`claude/SKILL.md`](claude/SKILL.md) | [`codex/SKILL.md`](codex/SKILL.md) |
 
 Platform hook contracts change over time. Adapter-specific claims cite current official
@@ -296,11 +217,12 @@ selection, not only `all`.
 <details>
 <summary><b>Install targets, collision rules, update, and local refresh</b></summary>
 
-Claude is installed at `~/.claude/skills/writing-goals`; Codex at
-`${CODEX_HOME:-$HOME/.codex}/skills/writing-goals`. A normal install refuses an occupied target
-unless it is an identical, symlink-free copy from that bundle; it never provides a force-overwrite
-mode. `all` preflights every target before changing any of them and restores prior states if a
-handled installation command fails.
+Claude installs its skill under `~/.claude/skills/writing-goals` and namespaced role files under
+`~/.claude/agents/`; Codex installs its skill under `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals`
+and role files under `${CODEX_HOME:-$HOME/.codex}/agents/`. A normal install refuses an occupied
+target unless it is an identical, symlink-free copy from that bundle; it never provides a
+force-overwrite mode. `all` preflights every target before changing any of them and restores prior
+states if a handled installation command fails.
 
 For a routine local refresh of both platforms, run:
 
@@ -316,7 +238,8 @@ bash scripts/refresh-local.sh --status
 bash scripts/refresh-local.sh --check-updates
 ```
 
-`--status` is offline and shows the source plus installed Claude/Codex version and revision.
+`--status` is offline and shows the source, installed Claude/Codex version and revision, and
+whether each installed role definition matches the checkout.
 `--check-updates` explicitly contacts the configured Git upstream and reports whether the source is
 behind, ahead, current, or diverged; it never pulls or installs. The update command remains an
 explicit human-controlled Git action. The refresh command then runs the

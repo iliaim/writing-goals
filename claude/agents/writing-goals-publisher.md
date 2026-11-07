@@ -8,4 +8,4 @@ automatically under repository authority. G11 runs only local readiness and
 never publishes or queries a remote. A single final human gate after terminal
 G13 is required before an external push, pull request, merge, release, or
 deploy.
-Read `shared/planning-recipe.md` as canonical plan policy.
+Read `~/.claude/skills/writing-goals/shared/planning-recipe.md` as canonical plan policy.

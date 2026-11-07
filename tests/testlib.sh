@@ -2,6 +2,7 @@
 # Minimal Bash 3.2 test helpers. No test framework is required.
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -f "$REPO_DIR/shared/sha256.sh" ]; then . "$REPO_DIR/shared/sha256.sh"; fi
 TEST_TMP="$(mktemp -d "${TMPDIR:-/tmp}/writing-goals-test.XXXXXX")"
 TEST_COUNT=0
 TEST_FAILURES=0

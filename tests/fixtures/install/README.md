@@ -23,9 +23,9 @@ bash OUTPUT_DIRECTORY/install.sh [claude|codex|all]
 ```
 
 It installs copies (never links) at the documented user locations:
-`$HOME/.claude/skills/writing-goals`,
-`${CODEX_HOME:-$HOME/.codex}/skills/writing-goals`, and the namespaced Codex
-agent files under `${CODEX_HOME:-$HOME/.codex}/agents/`. `all` is one
+`$HOME/.claude/skills/writing-goals`, namespaced Claude agent files under
+`$HOME/.claude/agents/`, `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals`, and the namespaced
+Codex agent files under `${CODEX_HOME:-$HOME/.codex}/agents/`. `all` is one
 preflighted transaction. A normal installation refuses every occupied exact
 target and preserves unrelated agents. Repeating an installer-owned layout
 is idempotent. `WG_INSTALL_FAIL_AFTER_STAGE=codex` is a deterministic,

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Validate evidence-only scoped review receipt. This never replaces the protected gate.
 set -euo pipefail
+script_root="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+. "$script_root/shared/sha256.sh"
 
 usage() { printf '%s\n' 'usage: validate-scoped-review.sh --impact REPORT --receipt RECEIPT --manifest MANIFEST' >&2; exit 2; }
 fail() { printf 'validate-scoped-review: %s\n' "$1" >&2; exit 1; }
@@ -38,7 +40,7 @@ jq -e '
 current="$(jq -r '.current_revision_digest' "$impact")"
 manifest_digest="$(jq -r '.revision_digest' "$manifest")"
 [ "$manifest_digest" = "$current" ] || fail 'manifest does not match impact current revision'
-jq -e --arg current "$current" --arg manifest_digest "$manifest_digest" --arg impact_digest "sha256:$(shasum -a 256 "$impact" | awk '{print $1}')" '.current_revision_digest == $current and .plan_manifest_digest == $manifest_digest and .impact_report_digest == $impact_digest' "$receipt" >/dev/null 2>&1 || fail 'receipt digest bindings are stale'
+jq -e --arg current "$current" --arg manifest_digest "$manifest_digest" --arg impact_digest "sha256:$(wg_sha256_file "$impact")" '.current_revision_digest == $current and .plan_manifest_digest == $manifest_digest and .impact_report_digest == $impact_digest' "$receipt" >/dev/null 2>&1 || fail 'receipt digest bindings are stale'
 expected="$(jq -c 'if .classification == "delta_review" then .affected_nodes|sort else [] end' "$impact")"
 actual="$(jq -c '.reviewed_nodes|sort' "$receipt")"
 [ "$actual" = "$expected" ] || fail 'receipt reviewed node set does not match exact affected closure'
