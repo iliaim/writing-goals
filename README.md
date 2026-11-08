@@ -77,9 +77,12 @@ independent multi-slice work adds explicit approval, preflight, sandboxing, host
 fresh acceptance verification. Report a human decision only for material ambiguity or a protected
 gate failure.
 
-When a reviewed plan changes, the shipped impact tools can preserve unaffected evidence: formatting
-only is reused, a local change reviews its reverse dependency closure, and global or ambiguous
-impact falls back to the full protected review. The scoped record is evidence, never lifecycle
+When a reviewed plan changes, compare it with the immediately preceding reviewed baseline; if that
+baseline cannot be established, use full review. The shipped impact tools preserve unaffected
+evidence: presentation-only edits reuse substantive review, a local change reviews its reverse
+dependency closure, and global, incomplete, or ambiguous impact falls back to full review. Run cheap
+mechanical checks against the whole current plan per revision, then make one final integration
+challenge before exact-revision human approval. A scoped record is evidence, never lifecycle
 authority.
 
 ## Why it exists

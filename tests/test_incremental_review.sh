@@ -31,6 +31,8 @@ delta="$TEST_TMP/delta.json"
 global="$TEST_TMP/global.json"
 topology="$TEST_TMP/topology.json"
 incomplete="$TEST_TMP/incomplete.json"
+incomplete_base="$TEST_TMP/incomplete-base.json"
+incomplete_current="$TEST_TMP/incomplete-current.json"
 presentation_base="$TEST_TMP/base.md"
 presentation_current="$TEST_TMP/current.md"
 manifest "$base" 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' true stable
@@ -40,6 +42,8 @@ manifest "$delta" 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 manifest "$global" 'sha256:9999999999999999999999999999999999999999999999999999999999999999' 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' true stable
 manifest "$topology" 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' true changed
 manifest "$incomplete" 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'sha256:9999999999999999999999999999999999999999999999999999999999999999' false stable
+manifest "$incomplete_base" 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' false stable
+manifest "$incomplete_current" 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' false stable
 printf '%s\n' 'same presentation' > "$presentation_base"
 printf '%s\n' 'changed presentation' > "$presentation_current"
 
@@ -68,6 +72,25 @@ run_command "$classifier" --base "$base" --current "$incomplete"
 assert_success 'incomplete graph escalates'
 assert_contains "$(cat "$RUN_OUT")" '"classification":"full_review"' 'incomplete graph uses full review'
 
+run_command "$classifier" --base "$incomplete_base" --current "$incomplete_base"
+assert_success 'incomplete base on unchanged path escalates'
+assert_contains "$(cat "$RUN_OUT")" '"classification":"full_review"' 'incomplete unchanged base uses full review'
+assert_contains "$(cat "$RUN_OUT")" '"reused_nodes":\[\]' 'full review does not claim reused nodes'
+assert_contains "$(cat "$RUN_OUT")" '"dependency_graph_complete":false' 'impact graph completeness includes both revisions'
+
+run_command "$classifier" --base "$base" --current "$incomplete_current"
+assert_success 'incomplete current on unchanged path escalates'
+assert_contains "$(cat "$RUN_OUT")" '"classification":"full_review"' 'incomplete unchanged current uses full review'
+assert_contains "$(cat "$RUN_OUT")" '"reused_nodes":\[\]' 'current incomplete full review does not claim reused nodes'
+
+run_command "$classifier" --base "$incomplete_base" --current "$presentation" --base-presentation "$presentation_base" --current-presentation "$presentation_current"
+assert_success 'incomplete base on presentation-only path escalates'
+assert_contains "$(cat "$RUN_OUT")" '"classification":"full_review"' 'incomplete presentation-only base uses full review'
+
+run_command "$classifier" --base "$base" --current "$incomplete_current" --base-presentation "$presentation_base" --current-presentation "$presentation_current"
+assert_success 'incomplete current on presentation-only path escalates'
+assert_contains "$(cat "$RUN_OUT")" '"classification":"full_review"' 'incomplete presentation-only current uses full review'
+
 jq '.extra="reject"' "$same" > "$TEST_TMP/unknown.json"
 run_command "$classifier" --base "$base" --current "$TEST_TMP/unknown.json"
 assert_nonzero 'unknown manifest fields fail closed'
@@ -93,5 +116,36 @@ assert_contains "$(cat "$RUN_OUT")" '"authority":"evidence_only"' 'scoped valida
 jq '.reviewed_nodes=[]' "$receipt" > "$TEST_TMP/stale-receipt.json"
 run_command "$validator" --impact "$impact" --receipt "$TEST_TMP/stale-receipt.json" --manifest "$delta"
 assert_nonzero 'receipt with incomplete closure is rejected'
+
+failed_receipt="$TEST_TMP/failed-receipt.json"
+run_command "$renderer" --impact "$impact" --manifest "$delta" --scope-kind delta_review --challenger-id challenger-1 --reviewer-id reviewer-1 --status fail --findings-ref findings.txt --evidence-ref evidence.txt --output "$failed_receipt"
+assert_success 'failed scoped receipt renders'
+run_command "$validator" --impact "$impact" --receipt "$failed_receipt" --manifest "$delta"
+assert_success 'failed scoped receipt validates as evidence only'
+assert_contains "$(cat "$RUN_OUT")" '"authority":"evidence_only"' 'failed scoped validation remains evidence only'
+assert_file_contains "$failed_receipt" '"status"[[:space:]]*:[[:space:]]*"fail"' 'failed scoped receipt preserves its status'
+
+jq '.base_revision_digest="sha256:0000000000000000000000000000000000000000000000000000000000000000"' "$receipt" > "$TEST_TMP/tampered-base-receipt.json"
+run_command "$validator" --impact "$impact" --receipt "$TEST_TMP/tampered-base-receipt.json" --manifest "$delta"
+assert_nonzero 'receipt with a tampered base revision is rejected'
+
+jq '.scope_kind="presentation_only"' "$receipt" > "$TEST_TMP/tampered-scope-receipt.json"
+run_command "$validator" --impact "$impact" --receipt "$TEST_TMP/tampered-scope-receipt.json" --manifest "$delta"
+assert_nonzero 'receipt with a tampered scope is rejected'
+
+jq '.current_revision_digest="sha256:0000000000000000000000000000000000000000000000000000000000000000"' "$receipt" > "$TEST_TMP/tampered-current-receipt.json"
+run_command "$validator" --impact "$impact" --receipt "$TEST_TMP/tampered-current-receipt.json" --manifest "$delta"
+assert_nonzero 'receipt with a tampered current revision is rejected'
+
+jq '.plan_manifest_digest="sha256:0000000000000000000000000000000000000000000000000000000000000000"' "$receipt" > "$TEST_TMP/tampered-manifest-receipt.json"
+run_command "$validator" --impact "$impact" --receipt "$TEST_TMP/tampered-manifest-receipt.json" --manifest "$delta"
+assert_nonzero 'receipt with a tampered plan manifest digest is rejected'
+
+jq '.impact_report_digest="sha256:0000000000000000000000000000000000000000000000000000000000000000"' "$receipt" > "$TEST_TMP/tampered-impact-receipt.json"
+run_command "$validator" --impact "$impact" --receipt "$TEST_TMP/tampered-impact-receipt.json" --manifest "$delta"
+assert_nonzero 'receipt with a tampered impact report digest is rejected'
+
+assert_file_contains "$REPO_DIR/shared/planning-recipe.md" 'status is unknown, bypass delta classification and use full review' 'unknown baseline provenance escalates to full review'
+assert_file_contains "$REPO_DIR/shared/method.md" 'one final integration challenge against the complete current plan' 'final approval has one full-plan integration challenge'
 
 finish_tests

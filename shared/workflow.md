@@ -29,10 +29,9 @@ dispatch identity/provenance and invoke the validator on the presentation path. 
 exposes no such integration, treat this as a cooperative process check and disclose that
 limitation with the packet rather than claiming an enforced trust boundary.
 
-Interactive revisions may use the evidence-only impact classifier: preserve presentation-only
+Interactive draft revisions may use the evidence-only impact classifier against the immediately preceding reviewed baseline. If the caller cannot establish that baseline's identity and review status, use full review. Preserve presentation-only
 evidence, review only changed nodes plus their reverse dependency closure, and escalate global,
-topology, incomplete, or ambiguous impact to this full workflow. This optimization never changes
-the protected approval or exact-plan gate.
+topology, incomplete, or ambiguous impact to this full workflow. Run cheap mechanical checks against the whole current plan per revision. Before exact-plan human approval, perform one final integration challenge against the complete plan and retain the protected approval bound to that exact revision. This optimization never replaces prior evidence, approval, lifecycle, or the exact-plan gate.
 
 Before activation, the oracle author defines and freezes the oracle-owned verification surface.
 The host records a protected preflight baseline proving it was green and frozen before maker work.

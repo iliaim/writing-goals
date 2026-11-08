@@ -24,7 +24,7 @@ done
 [ -f "$impact" ] && [ -f "$manifest" ] && [ -n "$output" ] || usage
 command -v jq >/dev/null 2>&1 || fail 'jq is required'
 case "$scope" in presentation_only|delta_review) ;; *) fail 'scope-kind must be presentation_only or delta_review' ;; esac
-[ "$status" = pass ] || fail 'scoped receipts require status pass'
+case "$status" in pass|fail) ;; *) fail 'scoped receipt status must be pass or fail' ;; esac
 id_re='^[A-Za-z0-9._-]+$'
 printf '%s' "$challenger" | grep -Eq "$id_re" || fail 'invalid challenger id'
 printf '%s' "$reviewer" | grep -Eq "$id_re" || fail 'invalid reviewer id'

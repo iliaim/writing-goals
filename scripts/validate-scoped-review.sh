@@ -25,7 +25,7 @@ jq -e --arg digest_re "$digest_re" --arg id_re "$id_re" '
   .schema == "writing-goals-scoped-review/v1" and
   (.scope_kind == "presentation_only" or .scope_kind == "delta_review") and
   .challenger_mode == "read_only_independent" and
-  .status == "pass" and
+  (.status == "pass" or .status == "fail") and
   (.challenger_id | type == "string" and test($id_re)) and
   (.reviewer_id | type == "string" and test($id_re)) and
   ([.base_revision_digest,.current_revision_digest,.plan_manifest_digest,.impact_report_digest][] | type == "string" and test($digest_re)) and
@@ -40,7 +40,7 @@ jq -e '
 current="$(jq -r '.current_revision_digest' "$impact")"
 manifest_digest="$(jq -r '.revision_digest' "$manifest")"
 [ "$manifest_digest" = "$current" ] || fail 'manifest does not match impact current revision'
-jq -e --arg current "$current" --arg manifest_digest "$manifest_digest" --arg impact_digest "sha256:$(wg_sha256_file "$impact")" '.current_revision_digest == $current and .plan_manifest_digest == $manifest_digest and .impact_report_digest == $impact_digest' "$receipt" >/dev/null 2>&1 || fail 'receipt digest bindings are stale'
+jq -e --arg current "$current" --arg manifest_digest "$manifest_digest" --arg base "$(jq -r '.base_revision_digest' "$impact")" --arg scope "$(jq -r '.classification' "$impact")" --arg impact_digest "sha256:$(wg_sha256_file "$impact")" '.current_revision_digest == $current and .plan_manifest_digest == $manifest_digest and .base_revision_digest == $base and .scope_kind == $scope and .impact_report_digest == $impact_digest' "$receipt" >/dev/null 2>&1 || fail 'receipt impact, base, scope, or manifest bindings are stale'
 expected="$(jq -c 'if .classification == "delta_review" then .affected_nodes|sort else [] end' "$impact")"
 actual="$(jq -c '.reviewed_nodes|sort' "$receipt")"
 [ "$actual" = "$expected" ] || fail 'receipt reviewed node set does not match exact affected closure'

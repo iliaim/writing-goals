@@ -121,6 +121,12 @@ platform constraints differ.
 - Added conservative incremental-review evidence: explicit manifest impact classification, argv-only
   command preflight, and scoped receipts that preserve unaffected evidence while escalating global
   or ambiguous changes to the existing protected exact-plan gate.
+- Tightened incremental review so incomplete dependency graphs force full review, full-review reports
+  claim no reused nodes, and scoped pass/fail receipts bind the base, scope, impact, and plan digests.
+  Draft revisions reuse evidence only from the immediately preceding reviewed baseline; unknown
+  provenance escalates to full review. One final integration challenge covers the current full plan
+  before exact-revision approval, while challenger guidance requires evidence for material findings
+  and permits a pass with no material findings.
 
 Git history and tracked tests are the durable evidence for this work. Temporary task reports and
 local audit workspaces are intentionally ignored and are not evidence artifacts.

@@ -59,13 +59,23 @@ A host that dispatches a full plan must resolve filesystem-equivalent aliases, i
 case aliases, and Unicode normalization where
 the target volume treats them as equivalent, and escalate if it cannot establish disjoint ownership.
 
-For an interactive revision with explicit node metadata, classify the change before asking for a
-new substantive review. `scripts/review-impact.sh` compares the closed-world
-`writing-goals-review-manifest/v1`: presentation-only changes reuse prior evidence, a changed node
-reviews that node plus its reverse dependency closure, and objective/acceptance/policy/toolchain,
-topology, overlap, incomplete, or unknown impact escalates to the full exact-plan gate. The
-classifier fails closed on unknown fields, invalid digests, duplicate ids, missing dependencies, and
-cycles. Scoped receipts are evidence-only and cannot approve, activate, close, or replace a plan.
+For each draft revision, compare the candidate to the immediately preceding reviewed baseline.
+`scripts/review-impact.sh` has no runtime caller in this repository: the host or caller supplies the
+base manifest and must establish that it is the latest reviewed revision. If its identity or reviewed
+status is unknown, bypass delta classification and use full review. The helper classifies only the
+manifests supplied to it. It compares the closed-world `writing-goals-review-manifest/v1`: presentation-
+only changes reuse substantive evidence; a changed node reviews that node plus its reverse dependency
+closure. Objective, acceptance, policy, toolchain, topology, overlap, incomplete, or unknown impact
+escalates to full review. Check dependency-graph completeness before any reuse path; either an
+incomplete base or current graph requires full review. The classifier also fails closed on unknown
+fields, invalid digests, duplicate ids, missing dependencies, and cycles. Run cheap mechanical checks
+against the whole current plan on each revision, while reusing valid evidence for unaffected scope.
+Before exact-revision human approval, perform one final full-plan integration challenge for coherence,
+acceptance, and material finding dispositions. This final pass may reuse valid evidence for unchanged
+scope; it does not reopen resolved findings unless their basis changes. Findings cite the affected
+criterion, concrete evidence, consequence, severity, and confidence. No material findings is a valid
+pass, and optional preferences do not block. Scoped receipts record pass or fail as evidence only;
+they cannot approve, activate, close, or replace a plan.
 
 Verification commands use `writing-goals-command-manifest/v1` and the argv-only
 `scripts/preflight-verification-commands.sh`. It resolves executables and syntax-checks only
