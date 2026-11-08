@@ -69,7 +69,11 @@ ensured="$(HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" ensure --target "
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$ensured" = "$root_a" ] && [ -d "$root_a" ]; then pass 'G12_EXTERNAL_STATE_ENSURE: ensure creates the external goal root'; else fail 'G12_EXTERNAL_STATE_ENSURE: ensure did not create the resolved root'; fi
 for directory in "$xdg/writing-goals" "$xdg/writing-goals/targets" "${root_a%/.writing-goals}" "$root_a"; do
-  mode="$(stat -f '%Lp' "$directory" 2>/dev/null || stat -c '%a' "$directory" 2>/dev/null)"
+  case "$(uname -s)" in
+    Darwin) mode="$(stat -f '%Lp' "$directory" 2>/dev/null)" ;;
+    Linux) mode="$(stat -c '%a' -- "$directory" 2>/dev/null)" ;;
+    *) mode='unsupported' ;;
+  esac
   TEST_COUNT=$((TEST_COUNT + 1))
   if [ "$mode" = 700 ]; then pass "G12_EXTERNAL_STATE_PRIVATE: directory has mode 700 (${directory##*/})"; else fail "G12_EXTERNAL_STATE_PRIVATE: directory mode is $mode (${directory##*/})"; fi
 done
