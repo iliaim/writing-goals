@@ -59,7 +59,13 @@ TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$remote_root_a" != "$remote_root_b" ]; then pass 'G12_ORIGIN_IDENTITY: changed origin remote resolves a distinct target store'; else fail 'G12_ORIGIN_IDENTITY: origin remote did not affect target identity'; fi
 
 relative_root="$(HOME="$home" XDG_STATE_HOME='relative/state' bash "$resolver" resolve --target "$repo")"
-assert_contains "$relative_root" "^$home/\.local/state/writing-goals/targets/" 'G12_XDG_ABSOLUTE_ONLY: relative XDG state home uses the documented HOME fallback'
+home_canonical="$(cd "$home" && pwd -P)"
+relative_prefix="$home_canonical/.local/state/writing-goals/targets/"
+TEST_COUNT=$((TEST_COUNT + 1))
+case "$relative_root" in
+  "$relative_prefix"*) pass 'G12_XDG_ABSOLUTE_ONLY: relative XDG state home uses the documented HOME fallback' ;;
+  *) fail 'G12_XDG_ABSOLUTE_ONLY: relative XDG state home did not use the canonical HOME fallback' ;;
+esac
 
 run_command env HOME="$home" XDG_STATE_HOME="$repo/.state" bash "$resolver" base --target "$repo"
 assert_nonzero 'G12_STATE_OUTSIDE_TARGET: an in-checkout absolute XDG state home is rejected'
