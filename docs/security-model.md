@@ -75,6 +75,13 @@ running `GATE_CMD`.
 Gate state outside the repository is not protected merely by location. Filesystem permissions
 must prevent the maker from modifying it.
 
+Goal and plan artifacts use a per-user state directory outside the checkout, resolved by
+`assets/state-path.sh`. The helper creates its owned directories with mode `0700`, but those files
+remain untrusted planning/evidence data and do not become protected lifecycle authority. A changed
+checkout or state-home path requires an explicit import from a known source; the helper never scans
+or silently falls back to a project-local directory. Legacy import rejects symlinks, verifies a
+complete staged copy, and preserves the original.
+
 The Codex continuation supervisor is trusted host code. Invoke the installed copy, not a
 workspace copy, from a tool root the child sandbox cannot write. Its `continuation.env` pins the
 controller and checker digests; its profile must deny the child all reads/writes to the authority

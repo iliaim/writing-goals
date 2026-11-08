@@ -154,14 +154,9 @@ sha_file() {
 key_digest="$(printf '%s' "${REPO_ROOT}|${session_id}|${transcript_path}" | sha_stdin)" ||
   terminal "the session key could not be hashed."
 KEY="${key_digest:0:16}"
-
-if [ -n "${XDG_STATE_HOME:-}" ]; then
-  STATE_BASE="$XDG_STATE_HOME"
-elif [ -n "${HOME:-}" ]; then
-  STATE_BASE="$HOME/.local/state"
-else
-  terminal "neither XDG_STATE_HOME nor HOME supplies a state location."
-fi
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+STATE_BASE="$(bash "$SCRIPT_DIR/state-path.sh" base --target "$REPO_ROOT" 2>/dev/null)" ||
+  terminal "no safe external state location could be resolved."
 STATE_ROOT="$STATE_BASE/writing-goals"
 COUNT_FILE="$STATE_ROOT/gate-count-$KEY"
 SURFACE_FILE="$STATE_ROOT/gate-surface-$KEY"

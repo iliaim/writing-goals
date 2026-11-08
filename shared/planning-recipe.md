@@ -113,5 +113,7 @@ retained goal and the complete frozen execution order through its own manifest. 
 to an already completed revision is untrusted evidence only; it must not claim activation or
 terminal/release authority. This prevents a partial patch from silently becoming a second plan.
 
-Do not create a new planning spec, ticket, map, or hierarchy. Heuristics are not state. Scope
-narrowing requires approval; return to the user when it changes approved intent.
+Do not create a separate planning spec, ticket, map, or hierarchy to hold planning state; heuristics
+are not state. When shared outcome, ownership, or status tracking is needed, use `/track-work` to
+reuse or create the canonical issue, and do not duplicate the detailed plan there. Scope narrowing
+requires approval; return to the user when it changes approved intent.

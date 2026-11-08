@@ -45,6 +45,8 @@ mechanics.
 |---|---|---|
 | Source layout | Canonical `shared/` method with thin adapters | Avoids divergent Claude/Codex policy |
 | Installation | Deterministic, symlink-free bundles installed as local copies; explicit refresh backs up only replaced targets | Keeps installed skills independent of the source checkout while making routine updates recoverable |
+| Goal artifacts | Target-bound private store under absolute `XDG_STATE_HOME` or `$HOME/.local/state`; explicit verified import for legacy `.writing-goals/` | Keeps project folders free of new private state while separating worktrees and requiring explicit recovery after target or state-home changes |
+| Shared tracking | Reuse/create issues through `/track-work` when user or repository policy needs shared tracking; issues do not own exact plan revisions or protected lifecycle state | Avoids a second issue workflow and prevents duplicated or divergent plan authority |
 | Collision handling | Refuse non-identical occupied targets; no force-overwrite mode | Preserves user-owned skill content |
 | Verification | Trusted command Stop hook with explicit cap and surface | Gives the maker an independent, bounded checker |
 | Gate state | Session-keyed, mode-0600 state and failure log | Avoids model-facing command output and cross-session counters |
@@ -91,7 +93,7 @@ shared/method.md
 
 claude/SKILL.md ── loads canonical method + Claude mechanics
 codex/SKILL.md  ── loads canonical method + Codex mechanics
-assets/         ── gate adapters, deny-list, goal template
+assets/         ── gate adapters, deny-list, goal template, external state resolver/importer
 tests/          ── portable installer, gate, deny-list, and documentation contracts
 docs/           ── public quick start, checked examples, and threat-model summary
 .github/        ── CI, structured issue forms, and pull-request evidence template

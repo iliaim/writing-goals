@@ -18,7 +18,8 @@ Keep the contract concise and include what matters for this request:
 - **Outcome:** an observable end state, not a task list or aspiration.
 - **Proof:** the exact command, artifact, report, or manual observation and its expected signal.
 - **Material limits:** preservation requirements, scope, writable paths, or resource boundaries that
-  affect the work. Repository-local resources are the default.
+  affect the work. Code edits stay within the authorized project scope; contracts and planning
+  artifacts live under the external root returned by the installed `assets/state-path.sh`.
 - **Completion and stop:** the evidence that completes the request and the specific ambiguity,
   decision, access, or missing proof that requires a human handoff.
 - **Useful context:** read-first sources, documentation impact, credible alternatives, and meaningful
@@ -34,6 +35,18 @@ outcome. Consider portability, scalability, modularity, compatibility, accessibi
 performance, or other quality attributes only when the changed surface or user requirement makes
 them relevant. Make a material attribute observable; do not add a universal checklist. Keep likely
 future changes inexpensive to accommodate without building flexibility for hypothetical needs.
+
+Before creating a new goal, resolve its external target root and use `ensure` only when a write is
+needed. On resume, read the external root first. If the target identity changed or an active goal is
+missing, stop and require an explicit import from a known prior root; never start a replacement goal
+or write project-local state silently.
+
+When shared issue tracking is needed or repository policy requires it, use the existing issue through
+`/track-work` and follow that skill's claim, announcement, update, and evidence rules. GitHub issues
+own shared outcome, ownership, status, and issue relationships. They do not replace the exact local
+plan revisions or protected lifecycle authority. Create sub-issues only for independently verifiable
+outcomes that need separate ownership or scheduling; do not create an issue for every lightweight
+goal by default.
 
 For multi-turn work, choose the next action from evidence and do not retry a failure without a new
 diagnosis. Record a checkpoint when it helps review or resumption, not after every routine action.

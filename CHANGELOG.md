@@ -14,6 +14,11 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Added
 
+- A shared target-bound state resolver and explicit legacy import command. New contracts, plans, and
+  review artifacts live under private per-user state outside project checkouts; import verifies and
+  atomically publishes a copy while preserving the original.
+- `/track-work` guidance for reusing or creating shared GitHub issue records without making issue
+  state the authority for exact plans or protected lifecycle state.
 - Materially ambiguous native goals now require a plain-English understanding check before the goal
   is set; clear user intent proceeds without redundant confirmation. Research-design contracts now
   include a claim-evidence ledger with explicit support states.

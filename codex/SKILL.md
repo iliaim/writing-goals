@@ -8,6 +8,12 @@ description: Write and follow an outcome-focused goal for multi-turn or unattend
 Follow `shared/method.md` completely. It is the canonical method. Load its linked shared
 references as the task requires; this adapter adds only Codex-native integration instructions.
 
+Before creating or resuming a persisted contract, resolve the target-bound root with the installed
+`assets/state-path.sh`; call `ensure` only when a write is needed. Keep contracts and plans below
+that external root. For legacy `.writing-goals/` data, use the helper's explicit `migrate` command
+and preserve the source. If the target identity changes or an active goal is missing, stop and
+require an explicit import from a known prior root before resuming.
+
 ## Invoke and trust
 
 - Invoke as `$writing-goals`, select it from `/skills`, or allow its description to trigger it.
