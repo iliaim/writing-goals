@@ -72,15 +72,23 @@ validate_manifest "$current"
 
 base_digest="$(jq -r '.revision_digest' "$base")"
 current_digest="$(jq -r '.revision_digest' "$current")"
-semantic_same="$(jq -n -e --slurpfile b "$base" --slurpfile c "$current" '
-  ($b[0]) as $base_doc | ($c[0]) as $current_doc |
-  ([$base_doc.objective_digest,$base_doc.acceptance_digest,$base_doc.policy_digest,$base_doc.toolchain_digest] ==
-   [$current_doc.objective_digest,$current_doc.acceptance_digest,$current_doc.policy_digest,$current_doc.toolchain_digest]) and
-  (($base_doc.nodes | map({id,semantic_digest,command_digest,toolchain_digest,policy_digest,dependencies}) | sort_by(.id)) ==
-   ($current_doc.nodes | map({id,semantic_digest,command_digest,toolchain_digest,policy_digest,dependencies}) | sort_by(.id)))
+
+graphs_complete="$(jq -n -e --slurpfile b "$base" --slurpfile c "$current" '
+  $b[0].dependency_graph_complete == true and $c[0].dependency_graph_complete == true
 ' >/dev/null && printf true || printf false)"
 
-if [ "$semantic_same" = true ]; then
+if [ "$graphs_complete" != true ]; then
+  classification='full_review'; reason='base or current dependency graph is incomplete'; changed='[]'; affected='[]'
+else
+  semantic_same="$(jq -n -e --slurpfile b "$base" --slurpfile c "$current" '
+    ($b[0]) as $base_doc | ($c[0]) as $current_doc |
+    ([$base_doc.objective_digest,$base_doc.acceptance_digest,$base_doc.policy_digest,$base_doc.toolchain_digest] ==
+     [$current_doc.objective_digest,$current_doc.acceptance_digest,$current_doc.policy_digest,$current_doc.toolchain_digest]) and
+    (($base_doc.nodes | map({id,semantic_digest,command_digest,toolchain_digest,policy_digest,dependencies}) | sort_by(.id)) ==
+     ($current_doc.nodes | map({id,semantic_digest,command_digest,toolchain_digest,policy_digest,dependencies}) | sort_by(.id)))
+  ' >/dev/null && printf true || printf false)"
+
+if [ "$graphs_complete" = true ] && [ "$semantic_same" = true ]; then
   presentation_same=true
   if [ -n "$base_presentation" ]; then
     [ "$(wg_sha256_file "$base_presentation")" = "$(wg_sha256_file "$current_presentation")" ] || presentation_same=false
@@ -99,8 +107,6 @@ else
   ' >/dev/null && printf true || printf false)"
   if [ "$global_same" != true ]; then
     classification='full_review'; reason='objective, acceptance, policy, or toolchain digest changed'; changed='[]'; affected='[]'
-  elif [ "$(jq -r '.dependency_graph_complete' "$base")" != true ] || [ "$(jq -r '.dependency_graph_complete' "$current")" != true ]; then
-    classification='full_review'; reason='dependency graph is incomplete'; changed='[]'; affected='[]'
   elif [ "$topology_same" != true ]; then
     classification='full_review'; reason='node set or dependency edges changed'; changed='[]'; affected='[]'
   else
@@ -117,8 +123,9 @@ else
     classification='delta_review'; reason='changed nodes and reverse dependency closure';
   fi
 fi
+fi
 
-report="$(jq -nc --arg schema 'writing-goals-review-impact/v1' --arg base "$base_digest" --arg current "$current_digest" --arg classification "$classification" --arg reason "$reason" --argjson changed "$changed" --argjson affected "$affected" --slurpfile c "$current" '
-  {schema:$schema,base_revision_digest:$base,current_revision_digest:$current,classification:$classification,changed_nodes:($changed|sort),affected_nodes:($affected|sort),reused_nodes:([$c[0].nodes[].id] - ($affected|sort) | sort),reasons:[$reason],dependency_graph_complete:$c[0].dependency_graph_complete}
+report="$(jq -nc --arg schema 'writing-goals-review-impact/v1' --arg base "$base_digest" --arg current "$current_digest" --arg classification "$classification" --arg reason "$reason" --argjson changed "$changed" --argjson affected "$affected" --slurpfile b "$base" --slurpfile c "$current" '
+  {schema:$schema,base_revision_digest:$base,current_revision_digest:$current,classification:$classification,changed_nodes:($changed|sort),affected_nodes:($affected|sort),reused_nodes:(if $classification == "full_review" then [] else ([$c[0].nodes[].id] - ($affected|sort) | sort) end),reasons:[$reason],dependency_graph_complete:($b[0].dependency_graph_complete and $c[0].dependency_graph_complete)}
 ')"
 if [ -n "$output" ]; then printf '%s\n' "$report" > "$output"; else printf '%s\n' "$report"; fi

@@ -193,12 +193,22 @@ maker may not weaken, skip, delete, or rewrite the verification surface to pass.
 gate, its retry counter, and surface protection are required for every full-tier run. OS sandbox
 and egress containment remain additional controls for unattended execution.
 
-When a plan revision is smaller than the original review scope, retain evidence by deterministic
-impact rather than by changed paths alone: presentation-only edits reuse it, node changes review
-the changed nodes and reverse dependency closure, and global or ambiguous inputs use the full
-review path. Bind the decision to explicit objective, acceptance, policy, toolchain, command,
-dependency, and node digests. A scoped receipt records evidence only; it never replaces host-owned
-approval, lifecycle, or the protected exact-plan validator.
+For draft plan revisions, compare each candidate with the immediately preceding reviewed baseline.
+The host or caller must supply that baseline and evidence that it was reviewed; when its identity or
+review status cannot be established, use full review. The impact helper has no in-repository runtime
+caller and only classifies the manifests it receives. For bounded local changes, review changed nodes
+and their reverse dependency closure; reuse valid evidence for untouched nodes. Presentation-only
+edits reuse substantive review. Run inexpensive mechanical checks against the whole current plan on
+each revision, but do not repeat substantive inspection of unaffected scope during draft iteration.
+Use full substantive review for global objective, acceptance, policy, or toolchain changes, dependency
+topology changes, incomplete graphs, and ambiguous impact. Bind impact decisions to explicit
+objective, acceptance, policy, toolchain, command, dependency, and node digests. Before approval,
+perform one final integration challenge against the complete current plan and exact revision: check
+coherence, acceptance, and material finding dispositions while reusing valid evidence for unchanged
+scope. Findings must cite the affected criterion, concrete evidence, consequence, severity, and
+confidence. No material findings is a valid pass; optional preferences do not block. Reopen a resolved
+finding only when its basis changes. Scoped receipts record evidence only; they never replace
+host-owned approval, lifecycle, or the protected exact-plan validator.
 
 Iteration caps are enforceable controls. Time and cost are planning estimates and escalation
 signals unless the host explicitly supplies a trustworthy measurement and enforcement mechanism;

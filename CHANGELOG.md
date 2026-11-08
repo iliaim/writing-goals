@@ -64,6 +64,10 @@ will follow Semantic Versioning once the public compatibility surface is declare
   payload to a path that emits none, and the installer note, which limited the compensated-rollback
   caveat to `all` when it applies to every selection.
 - Raised badge and workflow-diagram contrast to WCAG 2.2 AA and gave the diagram an accessible name.
+- Made incomplete base or current dependency graphs force full plan review, prevented full-review
+  reports from claiming reused nodes, and bound scoped receipt base/scope fields to their impact report.
+- Added passing and failing scoped review receipts as evidence-only records, with explicit tests for
+  stale or tampered revision, scope, impact, and manifest bindings.
 
 ### Changed
 
@@ -76,3 +80,8 @@ will follow Semantic Versioning once the public compatibility surface is declare
 - Reorganized the README around user outcomes, first use, proof, scope, and trust boundaries.
 - Corrected Codex metadata to avoid Claude-only `/goal` terminology.
 - Strengthened documentation contracts for public files, links, and adapter wording.
+- Clarified that draft plan revisions review the changed dependency closure, reuse evidence only from
+  the immediately preceding reviewed baseline, and fall back to full review when that baseline is
+  unproven. Whole-plan mechanical checks run per revision; one final integration challenge precedes
+  approval of the exact plan revision. Challenger guidance now requires evidence for material findings,
+  treats optional preferences as non-blocking, and allows a pass with no material findings.

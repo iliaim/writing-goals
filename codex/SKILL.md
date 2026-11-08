@@ -28,9 +28,10 @@ references as the task requires; this adapter adds only Codex-native integration
   Exact-plan receipt validation is required for full protected plans only; it is not a routine
   lightweight gate. A receipt checks shape and freshness, not reviewer identity.
 - When revising an already reviewed plan, classify the exact semantic impact with
-  `assets/review-impact.sh`: reuse presentation-only evidence, review changed nodes plus their
-  reverse dependency closure, and use the full protected path for global or ambiguous impact.
-  Scoped receipts are evidence only and never replace the protected validator.
+  `assets/review-impact.sh` against the immediately preceding reviewed baseline. If its identity or
+  review status is unknown, use full review. Reuse presentation-only evidence, review changed nodes
+  plus their reverse dependency closure, and use the full protected path for global, incomplete, or
+  ambiguous impact. Scoped receipts are evidence only and never replace the protected validator.
 
 ## Current Codex platform facts
 
