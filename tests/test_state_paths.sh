@@ -160,7 +160,11 @@ else
   pass 'G12_STATE_PERMISSION_SYMLINK_RACE: ensure rejects a replaced permission target'
 fi
 assert_contains "$(cat "$TEST_TMP/state-permission-race.err")" 'state directory is missing, redirected' 'G12_STATE_PERMISSION_SYMLINK_RACE: changed state path is reported'
-permission_race_mode="$(stat -f '%Lp' "$permission_race_repo/.state" 2>/dev/null || stat -c '%a' -- "$permission_race_repo/.state")"
+case "$(uname -s)" in
+  Darwin) permission_race_mode="$(stat -f '%Lp' "$permission_race_repo/.state")" ;;
+  Linux) permission_race_mode="$(stat -c '%a' -- "$permission_race_repo/.state")" ;;
+  *) permission_race_mode='unsupported' ;;
+esac
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$permission_race_mode" = 755 ]; then pass 'G12_STATE_PERMISSION_SYMLINK_RACE: checkout target permissions remain unchanged'; else fail "G12_STATE_PERMISSION_SYMLINK_RACE: checkout target mode changed to $permission_race_mode"; fi
 
