@@ -113,7 +113,7 @@ EOF
 }
 
 ensure_real_directory() {
-  local path parent actual created
+  local path parent actual leaf
   path="$1"
   [ "$path" != '/' ] || return 0
   if [ -e "$path" ] || [ -L "$path" ]; then
@@ -125,18 +125,39 @@ ensure_real_directory() {
 
   parent="$(dirname "$path")"
   ensure_real_directory "$parent"
-  if mkdir "$path" 2>/dev/null; then
-    created=yes
-  else
-    created=no
-    [ -d "$path" ] && [ ! -L "$path" ] || die "cannot create private state directory: $path"
+  leaf="$(basename "$path")"
+  if ! (
+    cd "$parent" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$parent" ] || exit 1
+    if ! mkdir "$leaf" 2>/dev/null; then
+      [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    fi
+    [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    actual="$(cd "$leaf" 2>/dev/null && pwd -P)" || exit 1
+    [ "$actual" = "$path" ]
+  ); then
+    if [ -d "$path" ] && [ ! -L "$path" ]; then
+      actual="$(canonical_dir "$path")"
+      [ "$actual" = "$path" ] || die "state path was redirected during creation: $path"
+      return 0
+    fi
+    die "cannot create private state directory or path changed during creation: $path"
   fi
-  [ -d "$path" ] && [ ! -L "$path" ] || die "state path was redirected during creation: $path"
-  actual="$(canonical_dir "$path")"
-  if [ "$actual" != "$path" ]; then
-    if [ "$created" = yes ]; then rmdir "$path" 2>/dev/null || true; fi
-    die "state path was redirected during creation: $path"
-  fi
+}
+
+create_real_directory_once() {
+  local path parent leaf actual
+  path="$1"
+  parent="$(dirname "$path")"
+  leaf="$(basename "$path")"
+  (
+    cd "$parent" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$parent" ] || exit 1
+    mkdir "$leaf" 2>/dev/null || exit 1
+    [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    actual="$(cd "$leaf" 2>/dev/null && pwd -P)" || exit 1
+    [ "$actual" = "$path" ]
+  )
 }
 
 ensure_state_parents() {
@@ -207,11 +228,7 @@ cleanup_migration_lock() {
 
 acquire_migration_lock() {
   MIGRATION_LOCK="$STATE_APP_ROOT/targets/.migration.${INSTANCE_KEY}.lock"
-  mkdir "$MIGRATION_LOCK" 2>/dev/null || die "state initialization or migration is already in progress; inspect $MIGRATION_LOCK and any .migration.* staging directories before retrying"
-  [ -d "$MIGRATION_LOCK" ] && [ ! -L "$MIGRATION_LOCK" ] && [ "$(canonical_dir "$MIGRATION_LOCK")" = "$MIGRATION_LOCK" ] || {
-    rmdir "$MIGRATION_LOCK" 2>/dev/null || true
-    die "migration lock was redirected during creation: $MIGRATION_LOCK"
-  }
+  create_real_directory_once "$MIGRATION_LOCK" || die "state initialization or migration is already in progress, or the lock path changed during creation; inspect $MIGRATION_LOCK and any .migration.* staging directories before retrying"
   trap cleanup_migration_lock EXIT
   trap 'cleanup_migration_lock; exit 1' HUP INT TERM
 }

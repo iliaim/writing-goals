@@ -93,8 +93,8 @@ make_repo "$symlink_race_repo"
 real_mkdir="$(command -v mkdir)"
 cat > "$symlink_race_bin/mkdir" <<EOF
 #!/bin/sh
-if [ "\$1" = "$symlink_race_base" ] && [ ! -L "$symlink_race_parent" ]; then
-  rmdir "$symlink_race_parent"
+if [ "\$1" = "raced-state" ] && [ ! -L "$symlink_race_parent" ]; then
+  mv "$symlink_race_parent" "$symlink_race_parent.original"
   ln -s "$symlink_race_repo" "$symlink_race_parent"
 fi
 exec "$real_mkdir" "\$@"
@@ -105,7 +105,7 @@ if PATH="$symlink_race_bin:$PATH" HOME="$symlink_race_home" XDG_STATE_HOME="$sym
 else
   pass 'G12_STATE_PARENT_SYMLINK_RACE: ensure rejects a parent redirected during component creation'
 fi
-assert_contains "$(cat "$TEST_TMP/state-parent-race.err")" 'redirected during creation' 'G12_STATE_PARENT_SYMLINK_RACE: failure identifies the raced path'
+assert_contains "$(cat "$TEST_TMP/state-parent-race.err")" 'path changed during creation' 'G12_STATE_PARENT_SYMLINK_RACE: failure identifies the raced path'
 assert_path_absent "$symlink_race_repo/raced-state" 'G12_STATE_PARENT_SYMLINK_RACE: no state directory is left inside the checkout'
 
 symlink_preserve_parent="$TEST_TMP/state-preserve-parent-race"
@@ -119,8 +119,8 @@ mkdir "$symlink_preserve_repo/raced-state"
 printf '%s\n' 'pre-existing' > "$symlink_preserve_repo/raced-state/sentinel"
 cat > "$symlink_preserve_bin/mkdir" <<EOF
 #!/bin/sh
-if [ "\$1" = "$symlink_preserve_base" ] && [ ! -L "$symlink_preserve_parent" ]; then
-  rmdir "$symlink_preserve_parent"
+if [ "\$1" = "raced-state" ] && [ ! -L "$symlink_preserve_parent" ]; then
+  mv "$symlink_preserve_parent" "$symlink_preserve_parent.original"
   ln -s "$symlink_preserve_repo" "$symlink_preserve_parent"
 fi
 exec "$real_mkdir" "\$@"
@@ -131,7 +131,7 @@ if PATH="$symlink_preserve_bin:$PATH" HOME="$symlink_preserve_home" XDG_STATE_HO
 else
   pass 'G12_STATE_PARENT_SYMLINK_RACE: ensure rejects a raced path without removing pre-existing target data'
 fi
-assert_contains "$(cat "$TEST_TMP/state-preserve-parent-race.err")" 'redirected during creation' 'G12_STATE_PARENT_SYMLINK_RACE: occupied target is reported'
+assert_contains "$(cat "$TEST_TMP/state-preserve-parent-race.err")" 'path changed during creation|redirected during creation' 'G12_STATE_PARENT_SYMLINK_RACE: occupied target is reported'
 assert_file_contains "$symlink_preserve_repo/raced-state/sentinel" '^pre-existing$' 'G12_STATE_PARENT_SYMLINK_RACE: pre-existing target directory remains intact'
 
 ensured="$(HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" ensure --target "$repo")"
