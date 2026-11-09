@@ -108,6 +108,32 @@ fi
 assert_contains "$(cat "$TEST_TMP/state-parent-race.err")" 'redirected during creation' 'G12_STATE_PARENT_SYMLINK_RACE: failure identifies the raced path'
 assert_path_absent "$symlink_race_repo/raced-state" 'G12_STATE_PARENT_SYMLINK_RACE: no state directory is left inside the checkout'
 
+symlink_preserve_parent="$TEST_TMP/state-preserve-parent-race"
+symlink_preserve_repo="$TEST_TMP/state-preserve-parent-race-repo"
+symlink_preserve_home="$TEST_TMP/state-preserve-parent-race-home"
+symlink_preserve_base="$symlink_preserve_parent/raced-state"
+symlink_preserve_bin="$TEST_TMP/state-preserve-parent-race-bin"
+mkdir -p "$symlink_preserve_repo" "$symlink_preserve_home" "$symlink_preserve_bin"
+make_repo "$symlink_preserve_repo"
+mkdir "$symlink_preserve_repo/raced-state"
+printf '%s\n' 'pre-existing' > "$symlink_preserve_repo/raced-state/sentinel"
+cat > "$symlink_preserve_bin/mkdir" <<EOF
+#!/bin/sh
+if [ "\$1" = "$symlink_preserve_base" ] && [ ! -L "$symlink_preserve_parent" ]; then
+  rmdir "$symlink_preserve_parent"
+  ln -s "$symlink_preserve_repo" "$symlink_preserve_parent"
+fi
+exec "$real_mkdir" "\$@"
+EOF
+chmod +x "$symlink_preserve_bin/mkdir"
+if PATH="$symlink_preserve_bin:$PATH" HOME="$symlink_preserve_home" XDG_STATE_HOME="$symlink_preserve_base" bash "$resolver" ensure --target "$symlink_preserve_repo" > "$TEST_TMP/state-preserve-parent-race.out" 2> "$TEST_TMP/state-preserve-parent-race.err"; then
+  fail 'G12_STATE_PARENT_SYMLINK_RACE: ensure rejects a raced path without removing pre-existing target data'
+else
+  pass 'G12_STATE_PARENT_SYMLINK_RACE: ensure rejects a raced path without removing pre-existing target data'
+fi
+assert_contains "$(cat "$TEST_TMP/state-preserve-parent-race.err")" 'redirected during creation' 'G12_STATE_PARENT_SYMLINK_RACE: occupied target is reported'
+assert_file_contains "$symlink_preserve_repo/raced-state/sentinel" '^pre-existing$' 'G12_STATE_PARENT_SYMLINK_RACE: pre-existing target directory remains intact'
+
 ensured="$(HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" ensure --target "$repo")"
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$ensured" = "$root_a" ] && [ -d "$root_a" ]; then pass 'G12_EXTERNAL_STATE_ENSURE: ensure creates the external goal root'; else fail 'G12_EXTERNAL_STATE_ENSURE: ensure did not create the resolved root'; fi

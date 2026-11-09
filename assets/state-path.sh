@@ -113,7 +113,7 @@ EOF
 }
 
 ensure_real_directory() {
-  local path parent actual
+  local path parent actual created
   path="$1"
   [ "$path" != '/' ] || return 0
   if [ -e "$path" ] || [ -L "$path" ]; then
@@ -125,13 +125,16 @@ ensure_real_directory() {
 
   parent="$(dirname "$path")"
   ensure_real_directory "$parent"
-  mkdir "$path" 2>/dev/null || {
+  if mkdir "$path" 2>/dev/null; then
+    created=yes
+  else
+    created=no
     [ -d "$path" ] && [ ! -L "$path" ] || die "cannot create private state directory: $path"
-  }
+  fi
   [ -d "$path" ] && [ ! -L "$path" ] || die "state path was redirected during creation: $path"
   actual="$(canonical_dir "$path")"
   if [ "$actual" != "$path" ]; then
-    rmdir "$path" 2>/dev/null || true
+    if [ "$created" = yes ]; then rmdir "$path" 2>/dev/null || true; fi
     die "state path was redirected during creation: $path"
   fi
 }
