@@ -83,6 +83,31 @@ run_command env HOME="$traversal_home" XDG_STATE_HOME="$traversal_xdg" bash "$re
 assert_nonzero 'G12_STATE_DOTDOT_REJECTED: ensure rejects the path before creating state'
 assert_path_absent "$traversal_repo/.state" 'G12_STATE_DOTDOT_REJECTED: rejection creates no project-local state'
 
+symlink_race_parent="$TEST_TMP/state-parent-race"
+symlink_race_repo="$TEST_TMP/state-parent-race-repo"
+symlink_race_home="$TEST_TMP/state-parent-race-home"
+symlink_race_base="$symlink_race_parent/raced-state"
+symlink_race_bin="$TEST_TMP/state-parent-race-bin"
+mkdir -p "$symlink_race_repo" "$symlink_race_home" "$symlink_race_bin"
+make_repo "$symlink_race_repo"
+real_mkdir="$(command -v mkdir)"
+cat > "$symlink_race_bin/mkdir" <<EOF
+#!/bin/sh
+if [ "\$1" = "$symlink_race_base" ] && [ ! -L "$symlink_race_parent" ]; then
+  rmdir "$symlink_race_parent"
+  ln -s "$symlink_race_repo" "$symlink_race_parent"
+fi
+exec "$real_mkdir" "\$@"
+EOF
+chmod +x "$symlink_race_bin/mkdir"
+if PATH="$symlink_race_bin:$PATH" HOME="$symlink_race_home" XDG_STATE_HOME="$symlink_race_base" bash "$resolver" ensure --target "$symlink_race_repo" > "$TEST_TMP/state-parent-race.out" 2> "$TEST_TMP/state-parent-race.err"; then
+  fail 'G12_STATE_PARENT_SYMLINK_RACE: ensure rejects a parent redirected during component creation'
+else
+  pass 'G12_STATE_PARENT_SYMLINK_RACE: ensure rejects a parent redirected during component creation'
+fi
+assert_contains "$(cat "$TEST_TMP/state-parent-race.err")" 'redirected during creation' 'G12_STATE_PARENT_SYMLINK_RACE: failure identifies the raced path'
+assert_path_absent "$symlink_race_repo/raced-state" 'G12_STATE_PARENT_SYMLINK_RACE: no state directory is left inside the checkout'
+
 ensured="$(HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" ensure --target "$repo")"
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$ensured" = "$root_a" ] && [ -d "$root_a" ]; then pass 'G12_EXTERNAL_STATE_ENSURE: ensure creates the external goal root'; else fail 'G12_EXTERNAL_STATE_ENSURE: ensure did not create the resolved root'; fi

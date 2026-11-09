@@ -112,13 +112,35 @@ EOF
   [ "$mode" = 700 ] || chmod 700 "$path" || die "cannot make state directory private: $path"
 }
 
+ensure_real_directory() {
+  local path parent actual
+  path="$1"
+  [ "$path" != '/' ] || return 0
+  if [ -e "$path" ] || [ -L "$path" ]; then
+    [ -d "$path" ] && [ ! -L "$path" ] || die "state path is not a real directory: $path"
+    actual="$(canonical_dir "$path")"
+    [ "$actual" = "$path" ] || die "state path changed while being checked: $path"
+    return 0
+  fi
+
+  parent="$(dirname "$path")"
+  ensure_real_directory "$parent"
+  mkdir "$path" 2>/dev/null || {
+    [ -d "$path" ] && [ ! -L "$path" ] || die "cannot create private state directory: $path"
+  }
+  [ -d "$path" ] && [ ! -L "$path" ] || die "state path was redirected during creation: $path"
+  actual="$(canonical_dir "$path")"
+  if [ "$actual" != "$path" ]; then
+    rmdir "$path" 2>/dev/null || true
+    die "state path was redirected during creation: $path"
+  fi
+}
+
 ensure_state_parents() {
   local path
   umask 077
-  for path in "$STATE_APP_ROOT" "$STATE_APP_ROOT/targets"; do
-    [ ! -L "$path" ] || die "state path is redirected by a symlink: $path"
-  done
-  mkdir -p "$STATE_APP_ROOT/targets" || die "cannot create private state directory: $STATE_APP_ROOT/targets"
+  ensure_real_directory "$STATE_APP_ROOT"
+  ensure_real_directory "$STATE_APP_ROOT/targets"
   for path in "$STATE_APP_ROOT" "$STATE_APP_ROOT/targets"; do
     check_owned_directory "$path"
   done
@@ -128,11 +150,10 @@ ensure_target_root() {
   local path create_goal_root
   create_goal_root="${1:-no}"
   ensure_state_parents
-  [ ! -L "$TARGET_STATE_ROOT" ] || die "state path is redirected by a symlink: $TARGET_STATE_ROOT"
-  mkdir -p "$TARGET_STATE_ROOT" || die "cannot create private state directory: $TARGET_STATE_ROOT"
+  ensure_real_directory "$TARGET_STATE_ROOT"
   check_owned_directory "$TARGET_STATE_ROOT"
   if [ "$create_goal_root" = yes ]; then
-    mkdir -p "$GOAL_ROOT" || die "cannot create private goal-state directory: $GOAL_ROOT"
+    ensure_real_directory "$GOAL_ROOT"
     check_owned_directory "$GOAL_ROOT"
   fi
   if [ -e "$GOAL_ROOT" ] || [ -L "$GOAL_ROOT" ]; then
@@ -184,6 +205,10 @@ cleanup_migration_lock() {
 acquire_migration_lock() {
   MIGRATION_LOCK="$STATE_APP_ROOT/targets/.migration.${INSTANCE_KEY}.lock"
   mkdir "$MIGRATION_LOCK" 2>/dev/null || die "state initialization or migration is already in progress; inspect $MIGRATION_LOCK and any .migration.* staging directories before retrying"
+  [ -d "$MIGRATION_LOCK" ] && [ ! -L "$MIGRATION_LOCK" ] && [ "$(canonical_dir "$MIGRATION_LOCK")" = "$MIGRATION_LOCK" ] || {
+    rmdir "$MIGRATION_LOCK" 2>/dev/null || true
+    die "migration lock was redirected during creation: $MIGRATION_LOCK"
+  }
   trap cleanup_migration_lock EXIT
   trap 'cleanup_migration_lock; exit 1' HUP INT TERM
 }
