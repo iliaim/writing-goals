@@ -99,17 +99,29 @@ resolve_context() {
 }
 
 check_owned_directory() {
-  local path="$1" raw owner mode
-  [ -d "$path" ] && [ ! -L "$path" ] || die "state directory is missing or redirected: $path"
-  case "$(uname -s)" in
-    Darwin) raw="$(stat -f '%u|%Lp' "$path")" || die "cannot inspect state directory: $path" ;;
-    Linux) raw="$(stat -c '%u|%a' -- "$path")" || die "cannot inspect state directory: $path" ;;
-  esac
-  IFS='|' read -r owner mode <<EOF
+  local path="$1" parent leaf
+  parent="$(dirname "$path")"
+  leaf="$(basename "$path")"
+  if ! (
+    cd "$parent" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$parent" ] || exit 1
+    [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    cd "$leaf" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$path" ] || exit 1
+    case "$(uname -s)" in
+      Darwin) raw="$(stat -f '%u|%Lp' . 2>/dev/null)" || exit 1 ;;
+      Linux) raw="$(stat -c '%u|%a' -- . 2>/dev/null)" || exit 1 ;;
+      *) exit 1 ;;
+    esac
+    IFS='|' read -r owner mode <<EOF
 $raw
 EOF
-  [ "$owner" = "$(id -u)" ] || die "state directory is not owned by the current user: $path"
-  [ "$mode" = 700 ] || chmod 700 "$path" || die "cannot make state directory private: $path"
+    [ "$owner" = "$(id -u)" ] || exit 1
+    [ "$mode" = 700 ] || chmod 700 . || exit 1
+    [ "$(pwd -P)" = "$path" ] || exit 1
+  ); then
+    die "state directory is missing, redirected, not owned by the current user, or cannot be made private: $path"
+  fi
 }
 
 ensure_real_directory() {
@@ -223,7 +235,17 @@ validate_tree() {
 }
 
 cleanup_migration_lock() {
-  if [ -n "${MIGRATION_LOCK:-}" ]; then rmdir "$MIGRATION_LOCK" 2>/dev/null || true; fi
+  local parent leaf
+  if [ -n "${MIGRATION_LOCK:-}" ]; then
+    parent="$(dirname "$MIGRATION_LOCK")"
+    leaf="$(basename "$MIGRATION_LOCK")"
+    (
+      cd "$parent" 2>/dev/null || exit 0
+      [ "$(pwd -P)" = "$parent" ] || exit 0
+      [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 0
+      rmdir "$leaf" 2>/dev/null || true
+    )
+  fi
 }
 
 acquire_migration_lock() {

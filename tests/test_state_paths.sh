@@ -134,6 +134,68 @@ fi
 assert_contains "$(cat "$TEST_TMP/state-preserve-parent-race.err")" 'path changed during creation|redirected during creation' 'G12_STATE_PARENT_SYMLINK_RACE: occupied target is reported'
 assert_file_contains "$symlink_preserve_repo/raced-state/sentinel" '^pre-existing$' 'G12_STATE_PARENT_SYMLINK_RACE: pre-existing target directory remains intact'
 
+permission_race_parent="$TEST_TMP/state-permission-race"
+permission_race_repo="$TEST_TMP/state-permission-race-repo"
+permission_race_home="$TEST_TMP/state-permission-race-home"
+permission_race_xdg="$permission_race_parent/state"
+permission_race_app="$permission_race_xdg/writing-goals"
+permission_race_bin="$TEST_TMP/state-permission-race-bin"
+mkdir -p "$permission_race_app" "$permission_race_repo" "$permission_race_home" "$permission_race_bin"
+make_repo "$permission_race_repo"
+mkdir "$permission_race_repo/.state"
+chmod 755 "$permission_race_repo/.state" "$permission_race_app"
+real_chmod="$(command -v chmod)"
+cat > "$permission_race_bin/chmod" <<EOF
+#!/bin/sh
+if [ "\$1" = 700 ] && [ "\$2" = . ] && [ "\$(pwd -P)" = "$permission_race_app" ] && [ ! -L "$permission_race_app" ]; then
+  mv "$permission_race_app" "$permission_race_app.original"
+  ln -s "$permission_race_repo/.state" "$permission_race_app"
+fi
+exec "$real_chmod" "\$@"
+EOF
+chmod +x "$permission_race_bin/chmod"
+if PATH="$permission_race_bin:$PATH" HOME="$permission_race_home" XDG_STATE_HOME="$permission_race_xdg" bash "$resolver" ensure --target "$permission_race_repo" > "$TEST_TMP/state-permission-race.out" 2> "$TEST_TMP/state-permission-race.err"; then
+  fail 'G12_STATE_PERMISSION_SYMLINK_RACE: ensure rejects a replaced permission target'
+else
+  pass 'G12_STATE_PERMISSION_SYMLINK_RACE: ensure rejects a replaced permission target'
+fi
+assert_contains "$(cat "$TEST_TMP/state-permission-race.err")" 'state directory is missing, redirected' 'G12_STATE_PERMISSION_SYMLINK_RACE: changed state path is reported'
+permission_race_mode="$(stat -f '%Lp' "$permission_race_repo/.state" 2>/dev/null || stat -c '%a' -- "$permission_race_repo/.state")"
+TEST_COUNT=$((TEST_COUNT + 1))
+if [ "$permission_race_mode" = 755 ]; then pass 'G12_STATE_PERMISSION_SYMLINK_RACE: checkout target permissions remain unchanged'; else fail "G12_STATE_PERMISSION_SYMLINK_RACE: checkout target mode changed to $permission_race_mode"; fi
+
+lock_cleanup_repo="$TEST_TMP/state-lock-cleanup-repo"
+lock_cleanup_home="$TEST_TMP/state-lock-cleanup-home"
+lock_cleanup_xdg="$TEST_TMP/state-lock-cleanup-state"
+lock_cleanup_bin="$TEST_TMP/state-lock-cleanup-bin"
+mkdir -p "$lock_cleanup_repo" "$lock_cleanup_home" "$lock_cleanup_bin"
+make_repo "$lock_cleanup_repo"
+lock_cleanup_root="$(resolve_for "$lock_cleanup_home" "$lock_cleanup_xdg" "$lock_cleanup_repo")"
+lock_cleanup_target_state="${lock_cleanup_root%/.writing-goals}"
+lock_cleanup_parent="$(dirname "$lock_cleanup_target_state")"
+lock_cleanup_instance="$(basename "$lock_cleanup_target_state")"
+lock_cleanup_name=".migration.${lock_cleanup_instance}.lock"
+mkdir -p "$lock_cleanup_repo/.state/targets/$lock_cleanup_name"
+cat > "$lock_cleanup_bin/mkdir" <<EOF
+#!/bin/sh
+if [ "\$1" = "$lock_cleanup_instance" ] && [ "\$(pwd -P)" = "$lock_cleanup_parent" ] && [ ! -L "$lock_cleanup_parent" ]; then
+  mv "$lock_cleanup_parent" "$lock_cleanup_parent.original"
+  ln -s "$lock_cleanup_repo/.state/targets" "$lock_cleanup_parent"
+fi
+exec "$real_mkdir" "\$@"
+EOF
+chmod +x "$lock_cleanup_bin/mkdir"
+if PATH="$lock_cleanup_bin:$PATH" HOME="$lock_cleanup_home" XDG_STATE_HOME="$lock_cleanup_xdg" bash "$resolver" ensure --target "$lock_cleanup_repo" > "$TEST_TMP/state-lock-cleanup.out" 2> "$TEST_TMP/state-lock-cleanup.err"; then
+  fail 'G12_MIGRATION_LOCK_CLEANUP_RACE: ensure rejects a replaced state parent'
+else
+  pass 'G12_MIGRATION_LOCK_CLEANUP_RACE: ensure rejects a replaced state parent'
+fi
+if [ -d "$lock_cleanup_repo/.state/targets/$lock_cleanup_name" ] && [ ! -L "$lock_cleanup_repo/.state/targets/$lock_cleanup_name" ]; then
+  pass 'G12_MIGRATION_LOCK_CLEANUP_RACE: cleanup preserves the pre-existing checkout directory'
+else
+  fail 'G12_MIGRATION_LOCK_CLEANUP_RACE: cleanup preserves the pre-existing checkout directory'
+fi
+
 ensured="$(HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" ensure --target "$repo")"
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$ensured" = "$root_a" ] && [ -d "$root_a" ]; then pass 'G12_EXTERNAL_STATE_ENSURE: ensure creates the external goal root'; else fail 'G12_EXTERNAL_STATE_ENSURE: ensure did not create the resolved root'; fi
