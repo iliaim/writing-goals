@@ -144,10 +144,11 @@ mkdir -p "$permission_race_app" "$permission_race_repo" "$permission_race_home" 
 make_repo "$permission_race_repo"
 mkdir "$permission_race_repo/.state"
 chmod 755 "$permission_race_repo/.state" "$permission_race_app"
+permission_race_app_real="$(cd "$permission_race_app" && pwd -P)"
 real_chmod="$(command -v chmod)"
 cat > "$permission_race_bin/chmod" <<EOF
 #!/bin/sh
-if [ "\$1" = 700 ] && [ "\$2" = . ] && [ "\$(pwd -P)" = "$permission_race_app" ] && [ ! -L "$permission_race_app" ]; then
+if [ "\$1" = 700 ] && [ "\$2" = . ] && [ "\$(pwd -P)" = "$permission_race_app_real" ] && [ ! -L "$permission_race_app" ]; then
   mv "$permission_race_app" "$permission_race_app.original"
   ln -s "$permission_race_repo/.state" "$permission_race_app"
 fi
