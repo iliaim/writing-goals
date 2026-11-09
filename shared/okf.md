@@ -30,9 +30,10 @@ inside the consuming checkout:
 ${XDG_STATE_HOME:-$HOME/.local/state}/writing-goals/targets/<instance-key>/.writing-goals/
 ```
 
-Only absolute `XDG_STATE_HOME` values are used. Resolution is read-only; call `state-path.sh ensure`
-before the first write. If the state root is unavailable or target identity cannot be established,
-resolution fails without falling back to project-local storage.
+Only absolute `XDG_STATE_HOME` values without `.` or `..` path components are used; relative values
+use `$HOME/.local/state`, while absolute values with dot components fail closed. Resolution is
+read-only; call `state-path.sh ensure` before the first write. If the state root is unavailable or
+target identity cannot be established, resolution fails without falling back to project-local storage.
 
 The instance key binds the canonical target path, target filesystem identity, canonical per-worktree
 Git directory identity, and the origin remote URL when one is configured. The remote value only
@@ -60,8 +61,11 @@ Existing checkout-local `.writing-goals/` directories are read-only legacy input
 with `assets/state-path.sh migrate`; the helper validates and stages a complete external copy,
 rejects symlinks and collisions, publishes atomically, and preserves the source. A known prior
 external root may be supplied with `--source` when the checkout or state-home path changed. After an
-interrupted hard kill, inspect the exact `.migration.lock` and `.migration.*` paths reported by the
-helper before retrying; incomplete staging is never treated as active state.
+interrupted hard kill, inspect the exact lock and `.migration.*` staging paths reported by the
+helper before retrying; incomplete staging is never treated as active state. Migration and root
+initialization share a per-target lock acquired before target-root creation, so `ensure` is refused
+while import holds the lock. Run migration before `ensure` when possible; an empty destination may
+be replaced under the lock, while non-empty conflicting state remains protected.
 
 ## Narrow owner-schema allowlist
 

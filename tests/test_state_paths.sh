@@ -71,6 +71,18 @@ run_command env HOME="$home" XDG_STATE_HOME="$repo/.state" bash "$resolver" base
 assert_nonzero 'G12_STATE_OUTSIDE_TARGET: an in-checkout absolute XDG state home is rejected'
 assert_path_absent "$repo/.state" 'G12_STATE_OUTSIDE_TARGET: rejection creates no checkout-local state'
 
+traversal_parent="$TEST_TMP/path-traversal"
+traversal_repo="$traversal_parent/project"
+traversal_home="$TEST_TMP/path-traversal-home"
+traversal_xdg="$traversal_parent/missing/../project/.state"
+mkdir -p "$traversal_repo" "$traversal_home"
+run_command env HOME="$traversal_home" XDG_STATE_HOME="$traversal_xdg" bash "$resolver" base --target "$traversal_repo"
+assert_nonzero 'G12_STATE_DOTDOT_REJECTED: a missing-component dot-dot path is rejected before resolution'
+assert_contains "$(cat "$RUN_ERR")" 'must not contain . or .. path components' 'G12_STATE_DOTDOT_REJECTED: rejection explains unsafe path components'
+run_command env HOME="$traversal_home" XDG_STATE_HOME="$traversal_xdg" bash "$resolver" ensure --target "$traversal_repo"
+assert_nonzero 'G12_STATE_DOTDOT_REJECTED: ensure rejects the path before creating state'
+assert_path_absent "$traversal_repo/.state" 'G12_STATE_DOTDOT_REJECTED: rejection creates no project-local state'
+
 ensured="$(HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" ensure --target "$repo")"
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ "$ensured" = "$root_a" ] && [ -d "$root_a" ]; then pass 'G12_EXTERNAL_STATE_ENSURE: ensure creates the external goal root'; else fail 'G12_EXTERNAL_STATE_ENSURE: ensure did not create the resolved root'; fi
@@ -103,29 +115,206 @@ status="$(git -C "$writer_repo" status --short)"
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ -z "$status" ]; then pass 'G12_EXTERNAL_ARTIFACT_WRITES: representative external writes leave checkout clean'; else fail 'G12_EXTERNAL_ARTIFACT_WRITES: representative writes changed Git status'; fi
 
-legacy="$repo/.writing-goals"
+legacy_repo="$TEST_TMP/legacy-repo"
+legacy_home="$TEST_TMP/legacy-home"
+legacy_xdg="$TEST_TMP/legacy-state"
+mkdir -p "$legacy_home"
+make_repo "$legacy_repo"
+legacy_root="$(resolve_for "$legacy_home" "$legacy_xdg" "$legacy_repo")"
+legacy="$legacy_repo/.writing-goals"
 mkdir -p "$legacy"
 cp -R "$fixture" "$legacy/20260729-GV53BZ--writing-goals-v1"
-run_command env HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" migrate --target "$repo"
+run_command env HOME="$legacy_home" XDG_STATE_HOME="$legacy_xdg" bash "$resolver" migrate --target "$legacy_repo"
 assert_success 'G12_LEGACY_IMPORT: valid legacy state imports successfully'
 assert_contains "$(cat "$RUN_OUT")" '^imported and verified:' 'G12_LEGACY_IMPORT: complete copy is verified before publication'
 assert_contains "$(cat "$RUN_OUT")" '^legacy source preserved:' 'G12_LEGACY_IMPORT: import reports non-destructive source retention'
-run_command bash "$REPO_DIR/assets/validate-markdown.sh" "$root_a/20260729-GV53BZ--writing-goals-v1"
+run_command bash "$REPO_DIR/assets/validate-markdown.sh" "$legacy_root/20260729-GV53BZ--writing-goals-v1"
 assert_success 'G12_LEGACY_IMPORT: imported workspace passes the canonical validator'
-run_command diff -r "$legacy" "$root_a"
+run_command diff -r "$legacy" "$legacy_root"
 assert_success 'G12_LEGACY_IMPORT: original source remains byte-identical after import'
-run_command env HOME="$home" XDG_STATE_HOME="$xdg" bash "$resolver" migrate --target "$repo"
+run_command env HOME="$legacy_home" XDG_STATE_HOME="$legacy_xdg" bash "$resolver" migrate --target "$legacy_repo"
 assert_success 'G12_LEGACY_IMPORT_IDEMPOTENT: repeat import succeeds'
 assert_contains "$(cat "$RUN_OUT")" '^already imported:' 'G12_LEGACY_IMPORT_IDEMPOTENT: matching destination is reused'
 
 changed_state="$TEST_TMP/changed-state"
-changed_root="$(resolve_for "$home" "$changed_state" "$repo")"
+changed_root="$(resolve_for "$legacy_home" "$changed_state" "$legacy_repo")"
 TEST_COUNT=$((TEST_COUNT + 1))
-if [ "$changed_root" != "$root_a" ] && [ ! -e "$changed_root" ]; then pass 'G12_STATE_HOME_CHANGE: changed state home never silently activates prior store'; else fail 'G12_STATE_HOME_CHANGE: changed state home reused or created an unrequested store'; fi
-run_command env HOME="$home" XDG_STATE_HOME="$changed_state" bash "$resolver" migrate --target "$repo" --source "$root_a"
+if [ "$changed_root" != "$legacy_root" ] && [ ! -e "$changed_root" ]; then pass 'G12_STATE_HOME_CHANGE: changed state home never silently activates prior store'; else fail 'G12_STATE_HOME_CHANGE: changed state home reused or created an unrequested store'; fi
+run_command env HOME="$legacy_home" XDG_STATE_HOME="$changed_state" bash "$resolver" migrate --target "$legacy_repo" --source "$legacy_root"
 assert_success 'G12_STATE_HOME_IMPORT: explicit import from a known prior state root succeeds'
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ -f "$changed_root/20260729-GV53BZ--writing-goals-v1/index.md" ]; then pass 'G12_STATE_HOME_IMPORT: imported data appears only in the selected new root'; else fail 'G12_STATE_HOME_IMPORT: imported workspace is missing'; fi
+
+empty_repo="$TEST_TMP/empty-destination-repo"
+empty_home="$TEST_TMP/empty-destination-home"
+empty_xdg="$TEST_TMP/empty-destination-state"
+mkdir -p "$empty_home" "$empty_repo/.writing-goals"
+make_repo "$empty_repo"
+cp -R "$fixture" "$empty_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1"
+empty_root="$(HOME="$empty_home" XDG_STATE_HOME="$empty_xdg" bash "$resolver" ensure --target "$empty_repo")"
+run_command env HOME="$empty_home" XDG_STATE_HOME="$empty_xdg" bash "$resolver" migrate --target "$empty_repo"
+assert_success 'G12_MIGRATION_EMPTY_DESTINATION: import safely replaces an initialized empty root under lock'
+assert_file_contains "$empty_root/20260729-GV53BZ--writing-goals-v1/index.md" '.+' 'G12_MIGRATION_EMPTY_DESTINATION: imported workspace is published at the expected path'
+assert_file_contains "$empty_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1/index.md" '.+' 'G12_MIGRATION_EMPTY_DESTINATION: legacy source remains intact'
+
+race_repo="$TEST_TMP/migration-race-repo"
+race_home="$TEST_TMP/migration-race-home"
+race_xdg="$TEST_TMP/migration-race-state"
+race_bin="$TEST_TMP/migration-race-bin"
+race_release="$TEST_TMP/migration-race-release"
+race_copy_done="$TEST_TMP/migration-race-copy-done"
+race_migrate_out="$TEST_TMP/migration-race-migrate.out"
+race_migrate_err="$TEST_TMP/migration-race-migrate.err"
+race_ensure_out="$TEST_TMP/migration-race-ensure.out"
+race_ensure_err="$TEST_TMP/migration-race-ensure.err"
+mkdir -p "$race_home" "$race_bin" "$race_repo/.writing-goals"
+make_repo "$race_repo"
+cp -R "$fixture" "$race_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1"
+real_cp="$(command -v cp)"
+cat > "$race_bin/cp" <<EOF
+#!/bin/sh
+"$real_cp" "\$@"
+: > "$race_copy_done"
+while [ ! -e "$race_release" ]; do sleep 0.01; done
+EOF
+chmod +x "$race_bin/cp"
+PATH="$race_bin:$PATH" HOME="$race_home" XDG_STATE_HOME="$race_xdg" bash "$resolver" migrate --target "$race_repo" > "$race_migrate_out" 2> "$race_migrate_err" &
+migrate_pid=$!
+for attempt in $(seq 1 1000); do
+  [ -e "$race_copy_done" ] && break
+  kill -0 "$migrate_pid" 2>/dev/null || break
+  sleep 0.02
+done
+if [ ! -e "$race_copy_done" ]; then
+  : > "$race_release"
+  wait "$migrate_pid" || true
+  fail 'G12_MIGRATION_ENSURE_SERIALIZED: migration reached the staged copy pause'
+else
+  pass 'G12_MIGRATION_ENSURE_SERIALIZED: migration reached the staged copy pause'
+fi
+if env HOME="$race_home" XDG_STATE_HOME="$race_xdg" bash "$resolver" ensure --target "$race_repo" > "$race_ensure_out" 2> "$race_ensure_err"; then
+  fail 'G12_MIGRATION_ENSURE_SERIALIZED: concurrent ensure is rejected while migration owns the lock'
+else
+  pass 'G12_MIGRATION_ENSURE_SERIALIZED: concurrent ensure is rejected while migration owns the lock'
+fi
+assert_contains "$(cat "$race_ensure_err")" 'initialization or migration is already in progress' 'G12_MIGRATION_ENSURE_SERIALIZED: ensure reports the held state lock'
+: > "$race_release"
+wait "$migrate_pid"
+assert_contains "$(cat "$race_migrate_out")" '^imported and verified:' 'G12_MIGRATION_ENSURE_SERIALIZED: import succeeds after the competing ensure is blocked'
+race_root="$(resolve_for "$race_home" "$race_xdg" "$race_repo")"
+assert_file_contains "$race_root/20260729-GV53BZ--writing-goals-v1/index.md" '.+' 'G12_MIGRATION_ENSURE_SERIALIZED: workspace is published at the expected root'
+assert_path_absent "$race_root/payload" 'G12_MIGRATION_ENSURE_SERIALIZED: payload is not nested under the goal root'
+
+publish_race_repo="$TEST_TMP/migration-publish-race-repo"
+publish_race_home="$TEST_TMP/migration-publish-race-home"
+publish_race_xdg="$TEST_TMP/migration-publish-race-state"
+publish_race_bin="$TEST_TMP/migration-publish-race-bin"
+publish_race_out="$TEST_TMP/migration-publish-race.out"
+publish_race_err="$TEST_TMP/migration-publish-race.err"
+publish_race_name_file="$TEST_TMP/migration-publish-race-name"
+mkdir -p "$publish_race_home" "$publish_race_bin" "$publish_race_repo/.writing-goals"
+make_repo "$publish_race_repo"
+cp -R "$fixture" "$publish_race_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1"
+publish_race_root="$(resolve_for "$publish_race_home" "$publish_race_xdg" "$publish_race_repo")"
+publish_race_target_state="${publish_race_root%/.writing-goals}"
+real_mv="$(command -v mv)"
+cat > "$publish_race_bin/mv" <<EOF
+#!/bin/sh
+source_name=\${1##*/}
+if [ "\$2" = "$publish_race_root" ]; then
+  printf '%s\\n' "\$source_name" > "$publish_race_name_file"
+  mkdir -p "$publish_race_root"
+fi
+"$real_mv" "\$@"
+EOF
+chmod +x "$publish_race_bin/mv"
+if PATH="$publish_race_bin:$PATH" HOME="$publish_race_home" XDG_STATE_HOME="$publish_race_xdg" bash "$resolver" migrate --target "$publish_race_repo" > "$publish_race_out" 2> "$publish_race_err"; then
+  fail 'G12_MIGRATION_PUBLICATION_RACE: late destination creation cannot report a nested import as successful'
+else
+  pass 'G12_MIGRATION_PUBLICATION_RACE: late destination creation cannot report a nested import as successful'
+fi
+assert_contains "$(cat "$publish_race_err")" 'destination appeared during publication; staged copy restored' 'G12_MIGRATION_PUBLICATION_RACE: collision is reported after restoring staging'
+publish_race_name="$(cat "$publish_race_name_file")"
+assert_path_absent "$publish_race_root/$publish_race_name" 'G12_MIGRATION_PUBLICATION_RACE: importer does not leave a nested payload'
+assert_path_absent "$publish_race_root/20260729-GV53BZ--writing-goals-v1" 'G12_MIGRATION_PUBLICATION_RACE: incomplete import is not active state'
+assert_file_contains "$publish_race_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1/index.md" '.+' 'G12_MIGRATION_PUBLICATION_RACE: legacy source remains intact'
+publish_race_staged="$(find "$publish_race_target_state" -mindepth 2 -maxdepth 2 -type d -name "$publish_race_name" -print -quit 2>/dev/null || true)"
+if [ -n "$publish_race_staged" ]; then pass 'G12_MIGRATION_PUBLICATION_RACE: complete staged copy is retained for safe retry'; else fail 'G12_MIGRATION_PUBLICATION_RACE: complete staged copy is retained for safe retry'; fi
+
+occupied_race_repo="$TEST_TMP/migration-occupied-race-repo"
+occupied_race_home="$TEST_TMP/migration-occupied-race-home"
+occupied_race_xdg="$TEST_TMP/migration-occupied-race-state"
+occupied_race_bin="$TEST_TMP/migration-occupied-race-bin"
+occupied_race_out="$TEST_TMP/migration-occupied-race.out"
+occupied_race_err="$TEST_TMP/migration-occupied-race.err"
+occupied_race_name_file="$TEST_TMP/migration-occupied-race-name"
+mkdir -p "$occupied_race_home" "$occupied_race_bin" "$occupied_race_repo/.writing-goals"
+make_repo "$occupied_race_repo"
+cp -R "$fixture" "$occupied_race_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1"
+occupied_race_root="$(resolve_for "$occupied_race_home" "$occupied_race_xdg" "$occupied_race_repo")"
+occupied_race_target_state="${occupied_race_root%/.writing-goals}"
+real_mv="$(command -v mv)"
+cat > "$occupied_race_bin/mv" <<EOF
+#!/bin/sh
+source_name=\${1##*/}
+if [ "\$2" = "$occupied_race_root" ]; then
+  printf '%s\\n' "\$source_name" > "$occupied_race_name_file"
+  mkdir -p "$occupied_race_root/\$source_name"
+  printf '%s\\n' 'concurrent writer state' > "$occupied_race_root/\$source_name/marker"
+  "$real_mv" "\$1" "$occupied_race_root/\$source_name"
+  exit \$?
+fi
+"$real_mv" "\$@"
+EOF
+chmod +x "$occupied_race_bin/mv"
+if PATH="$occupied_race_bin:$PATH" HOME="$occupied_race_home" XDG_STATE_HOME="$occupied_race_xdg" bash "$resolver" migrate --target "$occupied_race_repo" > "$occupied_race_out" 2> "$occupied_race_err"; then
+  fail 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: collision cannot report success'
+else
+  pass 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: collision cannot report success'
+fi
+assert_contains "$(cat "$occupied_race_err")" 'destination appeared during publication; staged copy restored' 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: error identifies recovered publication collision'
+occupied_race_name="$(cat "$occupied_race_name_file")"
+assert_file_contains "$occupied_race_root/$occupied_race_name/marker" '^concurrent writer state$' 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: concurrent destination data remains unchanged'
+assert_path_absent "$occupied_race_root/$occupied_race_name/$occupied_race_name" 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: importer does not remain nested in concurrent state'
+assert_path_absent "$occupied_race_root/20260729-GV53BZ--writing-goals-v1" 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: incomplete import is not active state'
+assert_file_contains "$occupied_race_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1/index.md" '.+' 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: legacy source remains intact'
+occupied_race_staged="$(find "$occupied_race_target_state" -mindepth 2 -maxdepth 2 -type d -name "$occupied_race_name" -print -quit 2>/dev/null || true)"
+if [ -n "$occupied_race_staged" ]; then pass 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: staged import is restored without moving concurrent data'; else fail 'G12_MIGRATION_OCCUPIED_PUBLICATION_RACE: staged import is restored without moving concurrent data'; fi
+
+symlink_publish_repo="$TEST_TMP/migration-symlink-publish-repo"
+symlink_publish_home="$TEST_TMP/migration-symlink-publish-home"
+symlink_publish_xdg="$TEST_TMP/migration-symlink-publish-state"
+symlink_publish_bin="$TEST_TMP/migration-symlink-publish-bin"
+symlink_publish_out="$TEST_TMP/migration-symlink-publish.out"
+symlink_publish_err="$TEST_TMP/migration-symlink-publish.err"
+symlink_publish_name_file="$TEST_TMP/migration-symlink-publish-name"
+mkdir -p "$symlink_publish_home" "$symlink_publish_bin" "$symlink_publish_repo/.writing-goals" "$symlink_publish_repo/.state"
+make_repo "$symlink_publish_repo"
+cp -R "$fixture" "$symlink_publish_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1"
+symlink_publish_root="$(resolve_for "$symlink_publish_home" "$symlink_publish_xdg" "$symlink_publish_repo")"
+symlink_publish_target_state="${symlink_publish_root%/.writing-goals}"
+real_mv="$(command -v mv)"
+cat > "$symlink_publish_bin/mv" <<EOF
+#!/bin/sh
+source_name=\${1##*/}
+if [ "\$2" = "$symlink_publish_root" ]; then
+  printf '%s\\n' "\$source_name" > "$symlink_publish_name_file"
+  ln -s "$symlink_publish_repo/.state" "$symlink_publish_root"
+fi
+"$real_mv" "\$@"
+EOF
+chmod +x "$symlink_publish_bin/mv"
+if PATH="$symlink_publish_bin:$PATH" HOME="$symlink_publish_home" XDG_STATE_HOME="$symlink_publish_xdg" bash "$resolver" migrate --target "$symlink_publish_repo" > "$symlink_publish_out" 2> "$symlink_publish_err"; then
+  fail 'G12_MIGRATION_SYMLINK_PUBLICATION_RACE: redirected destination cannot report success'
+else
+  pass 'G12_MIGRATION_SYMLINK_PUBLICATION_RACE: redirected destination cannot report success'
+fi
+assert_contains "$(cat "$symlink_publish_err")" 'cannot publish complete migration|destination was redirected during publication' 'G12_MIGRATION_SYMLINK_PUBLICATION_RACE: redirected collision is reported'
+symlink_publish_name="$(cat "$symlink_publish_name_file")"
+assert_path_absent "$symlink_publish_repo/.state/$symlink_publish_name" 'G12_MIGRATION_SYMLINK_PUBLICATION_RACE: no imported data remains at the symlink target'
+assert_file_contains "$symlink_publish_repo/.writing-goals/20260729-GV53BZ--writing-goals-v1/index.md" '.+' 'G12_MIGRATION_SYMLINK_PUBLICATION_RACE: legacy source remains intact'
+symlink_publish_staged="$(find "$symlink_publish_target_state" -mindepth 2 -maxdepth 2 -type d -name "$symlink_publish_name" -print -quit 2>/dev/null || true)"
+if [ -n "$symlink_publish_staged" ]; then pass 'G12_MIGRATION_SYMLINK_PUBLICATION_RACE: imported data remains in recoverable staging'; else fail 'G12_MIGRATION_SYMLINK_PUBLICATION_RACE: imported data remains in recoverable staging'; fi
 
 conflict_repo="$TEST_TMP/conflict-repo"
 conflict_home="$TEST_TMP/conflict-home"

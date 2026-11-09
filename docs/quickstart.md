@@ -61,13 +61,16 @@ bash "${CODEX_HOME:-$HOME/.codex}/skills/writing-goals/assets/state-path.sh" res
 bash "$HOME/.claude/skills/writing-goals/assets/state-path.sh" resolve
 ```
 
-An absolute `XDG_STATE_HOME` selects the state base; otherwise the helper uses
-`$HOME/.local/state`. Call `ensure` before the first write. It creates the target-bound root with
-private permissions. Resolution does not create state, and the helper never falls back to writing
-inside the project.
+An absolute `XDG_STATE_HOME` without dot or dot-dot path components selects the state base;
+relative values use `$HOME/.local/state`, and absolute values with dot components are rejected so
+the resolved store cannot be redirected into the checkout. Call `ensure` before the first write. It
+creates the target-bound root with private permissions. Resolution does not create state, and the
+helper never falls back to writing inside the project.
 
 Existing checkout-local `.writing-goals/` data is read-only legacy input. Import it explicitly with
-`bash <installed-skill>/assets/state-path.sh migrate`; the original stays in place. For a moved
+`bash <installed-skill>/assets/state-path.sh migrate` before calling `ensure`; the original stays
+in place. An empty external goal root may be replaced while migration holds the shared initialization
+lock. For a moved
 checkout or a changed `HOME`/`XDG_STATE_HOME`, provide the exact known old state root with
 `--source <old-.writing-goals-path>`. An active goal must not resume from a newly empty store.
 

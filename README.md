@@ -179,7 +179,8 @@ There is no parallel continuation path.
 | Collaboration | Use `/track-work` to reuse or create a GitHub issue when shared tracking is needed or repository policy requires it; issues own shared outcome, ownership, status, and relationships, not protected plan or lifecycle state |
 
 Resolve the target-bound artifact root with the installed `assets/state-path.sh`. An absolute
-`XDG_STATE_HOME` selects the external writing-goals store; otherwise the default is `$HOME/.local/state`. The store distinguishes
+`XDG_STATE_HOME` with no `.` or `..` path components selects the external writing-goals store;
+relative values use `$HOME/.local/state`, and absolute values with dot components fail closed. The store distinguishes
 checkout instances and worktrees, incorporates the origin URL when configured, shares state across
 symlink aliases, and fails without falling back to project-local writes. A moved checkout, changed
 origin URL, or changed home/state root requires an explicit import before resuming an active goal. Existing `.writing-goals/` directories are read-only legacy
