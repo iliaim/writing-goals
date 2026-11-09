@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # writing-goals — as-built record
 
-This file records the implemented design as of 2026-11-06. It is a decision and compatibility
+This file records the implemented design as of 2026-11-09. It is a decision and compatibility
 record, not a promise of future work and not a replacement for the executable contracts in
 `tests/`.
 
@@ -40,12 +40,17 @@ mechanics.
   re-ask when user intent and the investigated repository context already make the contract clear.
   Static contract checks and protected quality fixtures cover the prompt shape; live model behavior
   remains observational evidence rather than deterministic proof.
+- External state roots reject `.` and `..` components in absolute `XDG_STATE_HOME` values. Root
+  initialization and explicit legacy import acquire a shared per-target lock before creating the
+  target store. Imports may replace an empty initialized root under that lock, and restore staged
+  data when a destination appears during publication and the exact imported copy can be identified
+  without disturbing concurrent state.
 
 | Decision | Implemented choice | Reason |
 |---|---|---|
 | Source layout | Canonical `shared/` method with thin adapters | Avoids divergent Claude/Codex policy |
 | Installation | Deterministic, symlink-free bundles installed as local copies; explicit refresh backs up only replaced targets | Keeps installed skills independent of the source checkout while making routine updates recoverable |
-| Goal artifacts | Target-bound private store under absolute `XDG_STATE_HOME` or `$HOME/.local/state`; explicit verified import for legacy `.writing-goals/` | Keeps project folders free of new private state while separating worktrees and requiring explicit recovery after target or state-home changes |
+| Goal artifacts | Target-bound private store under absolute `XDG_STATE_HOME` without dot components or `$HOME/.local/state`; explicit verified import for legacy `.writing-goals/`, serialized with root initialization | Keeps project folders free of new private state while separating worktrees and requiring explicit recovery after target or state-home changes |
 | Shared tracking | Reuse/create issues through `/track-work` when user or repository policy needs shared tracking; issues do not own exact plan revisions or protected lifecycle state | Avoids a second issue workflow and prevents duplicated or divergent plan authority |
 | Collision handling | Refuse non-identical occupied targets; no force-overwrite mode | Preserves user-owned skill content |
 | Verification | Trusted command Stop hook with explicit cap and surface | Gives the maker an independent, bounded checker |

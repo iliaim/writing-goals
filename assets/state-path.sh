@@ -17,6 +17,9 @@ canonical_future_dir() {
   candidate="$1"
   suffix=''
   case "$candidate" in /*) ;; *) die 'state root must be absolute' ;; esac
+  case "$candidate" in
+    */./*|*/../*|*/.|*/..) die 'state root must not contain . or .. path components' ;;
+  esac
   while [ ! -d "$candidate" ]; do
     [ ! -L "$candidate" ] || die "state path is a dangling symlink: $candidate"
     part="$(basename "$candidate")"
@@ -96,32 +99,97 @@ resolve_context() {
 }
 
 check_owned_directory() {
-  local path="$1" raw owner mode
-  [ -d "$path" ] && [ ! -L "$path" ] || die "state directory is missing or redirected: $path"
-  case "$(uname -s)" in
-    Darwin) raw="$(stat -f '%u|%Lp' "$path")" || die "cannot inspect state directory: $path" ;;
-    Linux) raw="$(stat -c '%u|%a' -- "$path")" || die "cannot inspect state directory: $path" ;;
-  esac
-  IFS='|' read -r owner mode <<EOF
+  local path="$1" parent leaf
+  parent="$(dirname "$path")"
+  leaf="$(basename "$path")"
+  if ! (
+    cd "$parent" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$parent" ] || exit 1
+    [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    cd "$leaf" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$path" ] || exit 1
+    case "$(uname -s)" in
+      Darwin) raw="$(stat -f '%u|%Lp' . 2>/dev/null)" || exit 1 ;;
+      Linux) raw="$(stat -c '%u|%a' -- . 2>/dev/null)" || exit 1 ;;
+      *) exit 1 ;;
+    esac
+    IFS='|' read -r owner mode <<EOF
 $raw
 EOF
-  [ "$owner" = "$(id -u)" ] || die "state directory is not owned by the current user: $path"
-  [ "$mode" = 700 ] || chmod 700 "$path" || die "cannot make state directory private: $path"
+    [ "$owner" = "$(id -u)" ] || exit 1
+    [ "$mode" = 700 ] || chmod 700 . || exit 1
+    [ "$(pwd -P)" = "$path" ] || exit 1
+  ); then
+    die "state directory is missing, redirected, not owned by the current user, or cannot be made private: $path"
+  fi
+}
+
+ensure_real_directory() {
+  local path parent actual leaf
+  path="$1"
+  [ "$path" != '/' ] || return 0
+  if [ -e "$path" ] || [ -L "$path" ]; then
+    [ -d "$path" ] && [ ! -L "$path" ] || die "state path is not a real directory: $path"
+    actual="$(canonical_dir "$path")"
+    [ "$actual" = "$path" ] || die "state path changed while being checked: $path"
+    return 0
+  fi
+
+  parent="$(dirname "$path")"
+  ensure_real_directory "$parent"
+  leaf="$(basename "$path")"
+  if ! (
+    cd "$parent" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$parent" ] || exit 1
+    if ! mkdir "$leaf" 2>/dev/null; then
+      [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    fi
+    [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    actual="$(cd "$leaf" 2>/dev/null && pwd -P)" || exit 1
+    [ "$actual" = "$path" ]
+  ); then
+    if [ -d "$path" ] && [ ! -L "$path" ]; then
+      actual="$(canonical_dir "$path")"
+      [ "$actual" = "$path" ] || die "state path was redirected during creation: $path"
+      return 0
+    fi
+    die "cannot create private state directory or path changed during creation: $path"
+  fi
+}
+
+create_real_directory_once() {
+  local path parent leaf actual
+  path="$1"
+  parent="$(dirname "$path")"
+  leaf="$(basename "$path")"
+  (
+    cd "$parent" 2>/dev/null || exit 1
+    [ "$(pwd -P)" = "$parent" ] || exit 1
+    mkdir "$leaf" 2>/dev/null || exit 1
+    [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 1
+    actual="$(cd "$leaf" 2>/dev/null && pwd -P)" || exit 1
+    [ "$actual" = "$path" ]
+  )
+}
+
+ensure_state_parents() {
+  local path
+  umask 077
+  ensure_real_directory "$STATE_APP_ROOT"
+  ensure_real_directory "$STATE_APP_ROOT/targets"
+  for path in "$STATE_APP_ROOT" "$STATE_APP_ROOT/targets"; do
+    check_owned_directory "$path"
+  done
 }
 
 ensure_target_root() {
   local path create_goal_root
   create_goal_root="${1:-no}"
-  umask 077
-  for path in "$STATE_APP_ROOT" "$STATE_APP_ROOT/targets" "$TARGET_STATE_ROOT"; do
-    [ ! -L "$path" ] || die "state path is redirected by a symlink: $path"
-  done
-  mkdir -p "$TARGET_STATE_ROOT" || die "cannot create private state directory: $TARGET_STATE_ROOT"
-  for path in "$STATE_APP_ROOT" "$STATE_APP_ROOT/targets" "$TARGET_STATE_ROOT"; do
-    check_owned_directory "$path"
-  done
+  ensure_state_parents
+  ensure_real_directory "$TARGET_STATE_ROOT"
+  check_owned_directory "$TARGET_STATE_ROOT"
   if [ "$create_goal_root" = yes ]; then
-    mkdir -p "$GOAL_ROOT" || die "cannot create private goal-state directory: $GOAL_ROOT"
+    ensure_real_directory "$GOAL_ROOT"
     check_owned_directory "$GOAL_ROOT"
   fi
   if [ -e "$GOAL_ROOT" ] || [ -L "$GOAL_ROOT" ]; then
@@ -167,21 +235,35 @@ validate_tree() {
 }
 
 cleanup_migration_lock() {
-  if [ -n "${MIGRATION_LOCK:-}" ]; then rmdir "$MIGRATION_LOCK" 2>/dev/null || true; fi
+  local parent leaf
+  if [ -n "${MIGRATION_LOCK:-}" ]; then
+    parent="$(dirname "$MIGRATION_LOCK")"
+    leaf="$(basename "$MIGRATION_LOCK")"
+    (
+      cd "$parent" 2>/dev/null || exit 0
+      [ "$(pwd -P)" = "$parent" ] || exit 0
+      [ -d "$leaf" ] && [ ! -L "$leaf" ] || exit 0
+      rmdir "$leaf" 2>/dev/null || true
+    )
+  fi
+}
+
+acquire_migration_lock() {
+  MIGRATION_LOCK="$STATE_APP_ROOT/targets/.migration.${INSTANCE_KEY}.lock"
+  create_real_directory_once "$MIGRATION_LOCK" || die "state initialization or migration is already in progress, or the lock path changed during creation; inspect $MIGRATION_LOCK and any .migration.* staging directories before retrying"
+  trap cleanup_migration_lock EXIT
+  trap 'cleanup_migration_lock; exit 1' HUP INT TERM
 }
 
 do_migrate() {
-  local source="$1" destination lock stage payload
+  local source="$1" destination stage payload publish_name nested_payload
   [ -n "$source" ] || source="$TARGET_ROOT/.writing-goals"
   [ -d "$source" ] && [ ! -L "$source" ] || die "migration source does not exist or is redirected: $source"
   source="$(canonical_dir "$source")"
+  ensure_state_parents
+  acquire_migration_lock
   ensure_target_root no
   destination="$GOAL_ROOT"
-  lock="$TARGET_STATE_ROOT/.migration.lock"
-  mkdir "$lock" 2>/dev/null || die "migration lock exists; inspect $lock and any .migration.* staging directories before retrying"
-  MIGRATION_LOCK="$lock"
-  trap cleanup_migration_lock EXIT
-  trap 'cleanup_migration_lock; exit 1' HUP INT TERM
 
   validate_tree "$source"
   if [ -e "$destination" ] || [ -L "$destination" ]; then
@@ -196,14 +278,29 @@ do_migrate() {
   fi
 
   stage="$(mktemp -d "$TARGET_STATE_ROOT/.migration.XXXXXX")" || die 'cannot create migration staging directory'
-  payload="$stage/payload"
+  publish_name=".migration-publish-${stage##*.}"
+  payload="$stage/$publish_name"
   mkdir "$payload" || die 'cannot create migration payload directory'
   cp -R "$source/." "$payload/" || die 'copy failed; source is unchanged and staged data was not activated'
   diff -r "$source" "$payload" >/dev/null 2>&1 || die 'staged copy differs from source; source is unchanged and staged data was not activated'
   validate_tree "$payload"
   find "$payload" -type d -exec chmod 700 {} \; || die 'cannot make imported directories private'
   find "$payload" -type f -exec chmod 600 {} \; || die 'cannot make imported files private'
+  [ ! -e "$destination" ] && [ ! -L "$destination" ] || die "external goal-state destination appeared during migration; staged copy remains at $stage"
   mv "$payload" "$destination" || die 'cannot publish complete migration; source is unchanged'
+  if [ -e "$destination/$publish_name" ] || [ -L "$destination/$publish_name" ]; then
+    nested_payload="$destination/$publish_name"
+    if [ -d "$nested_payload/$publish_name" ] && [ ! -L "$nested_payload/$publish_name" ] && diff -r "$source" "$nested_payload/$publish_name" >/dev/null 2>&1; then
+      nested_payload="$nested_payload/$publish_name"
+    fi
+    if [ -d "$nested_payload" ] && [ ! -L "$nested_payload" ] && diff -r "$source" "$nested_payload" >/dev/null 2>&1; then
+      mv "$nested_payload" "$payload" || die "migration destination appeared during publication; staged copy remains at $nested_payload"
+      [ ! -L "$destination" ] && [ ! -L "$destination/$publish_name" ] || die "migration destination was redirected during publication; staged copy restored at $payload"
+      die "migration destination appeared during publication; staged copy restored at $payload"
+    fi
+    die "migration destination appeared during publication; inspect $destination and $stage; concurrent state was left untouched"
+  fi
+  [ ! -L "$destination" ] && [ ! -L "$destination/$publish_name" ] || die "migration destination was redirected during publication; inspect $destination and $stage"
   rmdir "$stage" 2>/dev/null || true
   printf 'imported and verified: %s\nlegacy source preserved: %s\n' "$destination" "$source"
 }
@@ -249,6 +346,8 @@ case "$command_name" in
     printf '%s\n' "$STATE_BASE"
     ;;
   ensure)
+    ensure_state_parents
+    acquire_migration_lock
     ensure_target_root yes
     printf '%s\n' "$GOAL_ROOT"
     ;;

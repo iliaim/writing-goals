@@ -73,6 +73,10 @@ will follow Semantic Versioning once the public compatibility surface is declare
   reports from claiming reused nodes, and bound scoped receipt base/scope fields to their impact report.
 - Added passing and failing scoped review receipts as evidence-only records, with explicit tests for
   stale or tampered revision, scope, impact, and manifest bindings.
+- Rejected dot-component state roots that could resolve into a checkout, and serialized state-root
+  initialization with legacy import so concurrent initialization cannot redirect an imported tree;
+  migration now detects late destination creation, avoids false success, and restores staging when
+  it can identify the exact imported copy without disturbing concurrent state.
 
 ### Changed
 
