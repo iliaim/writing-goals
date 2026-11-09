@@ -20,12 +20,32 @@ algorithm.
 The ordinary validator route is for repository-owned Markdown. It rejects missing or unterminated
 frontmatter and invalid identifiers, but it does not rewrite files or infer missing metadata.
 
-## Reserved routes
+## External private state and reserved routes
 
-The per-objective workspace is local and has this identity form:
+Resolve the target-bound external root with the installed `assets/state-path.sh`. New contracts,
+plan revisions, and local review evidence live below the returned `GOAL_ROOT`; they are not written
+inside the consuming checkout:
 
 ```text
-.writing-goals/<YYYYMMDD>-<six-uppercase-Crockford-Base32>--<slug>/
+${XDG_STATE_HOME:-$HOME/.local/state}/writing-goals/targets/<instance-key>/.writing-goals/
+```
+
+Only absolute `XDG_STATE_HOME` values are used. Resolution is read-only; call `state-path.sh ensure`
+before the first write. If the state root is unavailable or target identity cannot be established,
+resolution fails without falling back to project-local storage.
+
+The instance key binds the canonical target path, target filesystem identity, canonical per-worktree
+Git directory identity, and the origin remote URL when one is configured. The remote value only
+contributes to a digest and is never stored in the state path. Symlink aliases share one store;
+separate worktrees remain separate.
+A moved checkout, recreated checkout, changed origin URL, or changed `HOME`/`XDG_STATE_HOME` does
+not silently inherit a store. Resume an active goal only after locating and explicitly importing its
+prior state. The helper never scans guessed state roots.
+
+The workspace below `GOAL_ROOT` keeps this identity form:
+
+```text
+<GOAL_ROOT>/<YYYYMMDD>-<six-uppercase-Crockford-Base32>--<slug>/
 ```
 
 The slug is lower-case and at most 32 characters. Plan revisions are `pNN`; local receipt or
@@ -35,6 +55,13 @@ and its manifest digest.
 `objective.md`, plan indexes, and revision indexes are reserved navigation routes. They may link
 to the objective snapshot, manifest, declared node order, dependencies, and revision mapping, but
 must not duplicate normative requirements or lifecycle policy.
+
+Existing checkout-local `.writing-goals/` directories are read-only legacy input. Import them only
+with `assets/state-path.sh migrate`; the helper validates and stages a complete external copy,
+rejects symlinks and collisions, publishes atomically, and preserves the source. A known prior
+external root may be supplied with `--source` when the checkout or state-home path changed. After an
+interrupted hard kill, inspect the exact `.migration.lock` and `.migration.*` paths reported by the
+helper before retrying; incomplete staging is never treated as active state.
 
 ## Narrow owner-schema allowlist
 

@@ -60,7 +60,7 @@ assert_nonzero 'G09 installed targets do not retain source paths'
 run_command env HOME="$home" CODEX_HOME="$home/.codex" bash "$installer" all
 assert_success 'G09 all is idempotent for its own copy layout'
 
-for missing_asset in claude/agents/writing-goals-maker.md codex/shared/sha256.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
+for missing_asset in claude/agents/writing-goals-maker.md codex/shared/sha256.sh assets/state-path.sh assets/validate-markdown.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/state-path.sh codex/assets/validate-markdown.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
   broken_bundle="$TEST_TMP/broken-$(printf '%s' "$missing_asset" | tr '/' '-')"
   cp -R "$bundle" "$broken_bundle"
   rm -f "$broken_bundle/$missing_asset"

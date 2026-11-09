@@ -70,7 +70,10 @@ assert_file_contains "$workflow" 'G13.*terminal|terminal.*G13' 'G13_LOCAL_ONLY_B
 assert_file_contains "$REPO_DIR/shared/publication.md" 'human.*gate.*terminal G13|terminal G13.*human.*gate' 'G13_LOCAL_ONLY_BOUNDARY_COVERED: one post-G13 human external gate remains'
 production_remote_routes="$(find "$REPO_DIR/assets" "$REPO_DIR/scripts" -maxdepth 2 -type f -print | xargs grep -Eih '^[[:space:]]*(command[[:space:]]+)?(git[[:space:]]+(push|fetch|pull|remote)|gh[[:space:]]+(pr|release|api))([[:space:]]|$)' 2>/dev/null || true)"
 assert_not_contains "$production_remote_routes" '^[[:space:]]*(command[[:space:]]+)?(git[[:space:]]+(push|fetch|pull|remote)|gh[[:space:]]+(pr|release|api))([[:space:]]|$)' 'G13_LOCAL_ONLY_BOUNDARY_COVERED: no production remote command route exists'
-assert_not_contains "$(find "$REPO_DIR/assets" "$REPO_DIR/shared" "$REPO_DIR/claude" "$REPO_DIR/codex" -type f -print | xargs grep -Eih 'tracker (module|adapter|seam)|GitHub (Issues|Projects) integration' 2>/dev/null || true)" '.' 'G13_TRACKER_ABSENCE_COVERED: no v1 tracker seam exists'
+assert_file_contains "$REPO_DIR/shared/workflow.md" '/track-work' 'G13_TRACK_WORK_EXTERNAL_ONLY_COVERED: shared GitHub tracking uses the existing skill'
+github_mutation_routes="$(find "$REPO_DIR/assets" "$REPO_DIR/scripts" -type f -print | xargs grep -Eih 'gh[[:space:]]+(issue|api)' 2>/dev/null || true)"
+assert_not_contains "$github_mutation_routes" 'gh[[:space:]]+(issue|api)' 'G13_TRACK_WORK_EXTERNAL_ONLY_COVERED: writing-goals adds no competing GitHub client'
+assert_file_contains "$REPO_DIR/README.md" 'GitHub issues do not duplicate the detailed plan' 'G13_TRACK_WORK_EXTERNAL_ONLY_COVERED: issue state does not replace plan or lifecycle authority'
 assert_file_contains "$REPO_DIR/README.md" 'Goal Ledger' 'G13_GOAL_LEDGER_DOMAIN_COVERED: public domain names Goal Ledger'
 assert_file_contains "$REPO_DIR/README.md" 'immutable Goal definitions.*protected lifecycle records|protected lifecycle records.*immutable Goal definitions' 'G13_GOAL_LEDGER_DOMAIN_COVERED: Goal Ledger domain is exact'
 pass 'G13_PLANNING_CONTRACT_COVERED: canonical planning, lint, and receipts remain routed'

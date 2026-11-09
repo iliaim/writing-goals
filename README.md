@@ -174,12 +174,19 @@ There is no parallel continuation path.
 | Boundary | What is true today |
 |---|---|
 | Commits | Approved execution may make **automatic local commits** |
-| Durability | The v1 boundary is that all v1 state remains local; this accepts the single-machine risk rather than claiming durable recovery |
+| Durability | all v1 state remains local in a private per-user state store outside the checkout; this accepts single-machine risk |
 | External actions | One post-G13 human external gate is the sole gate for external push, pull request, merge, release, or deploy; it is not a mid-plan pause |
-| Collaboration | GitHub Issues are a future, non-authoritative collaboration projection; Projects share that boundary |
+| Collaboration | Use `/track-work` to reuse or create a GitHub issue when shared tracking is needed or repository policy requires it; issues own shared outcome, ownership, status, and relationships, not protected plan or lifecycle state |
 
-The Goal Ledger domain contains immutable Goal definitions and protected lifecycle records. Local
-plan and evidence artifacts are untrusted and cannot become lifecycle authority.
+Resolve the target-bound artifact root with the installed `assets/state-path.sh`. An absolute
+`XDG_STATE_HOME` selects the external writing-goals store; otherwise the default is `$HOME/.local/state`. The store distinguishes
+checkout instances and worktrees, incorporates the origin URL when configured, shares state across
+symlink aliases, and fails without falling back to project-local writes. A moved checkout, changed
+origin URL, or changed home/state root requires an explicit import before resuming an active goal. Existing `.writing-goals/` directories are read-only legacy
+input; `state-path.sh migrate` verifies an external copy and preserves its source.
+
+The Goal Ledger domain contains immutable Goal definitions and protected lifecycle records. External
+plan and evidence artifacts are untrusted and cannot become lifecycle authority. GitHub issues do not duplicate the detailed plan or act as the lifecycle source of truth.
 
 ## Platform support
 

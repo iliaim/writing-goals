@@ -48,8 +48,13 @@ prerequisites, write boundaries, approval, preflight baseline, and the exact pro
 surface must be ready before maker work begins.
 
 Perform one preapproval DAG review. Use sizing and ready-frontier guidance as a heuristic, not
-state. Do not create a new spec, ticket, map, or hierarchy as planning state; the approved goal
-records and their dependencies are sufficient. Scope narrowing requires approval; return the
+state. Do not create a new spec, planning ticket, map, or hierarchy as planning state. Keep exact
+plan revisions and dependencies in the external local goal store. When repository
+policy or the user's tracking request calls for a shared record, use `/track-work` to reuse or create
+the canonical issue; the issue owns shared outcome, ownership, status, and relationships, not the
+protected plan or lifecycle authority. Add sub-issues only for independently verifiable outcomes
+that need separate ownership or scheduling. Do not create an issue automatically for every
+lightweight goal or duplicate a plan into issue text. Scope narrowing requires approval; return the
 proposal to the user rather than silently changing the parent objective.
 
 G13 is terminal only when all goals and final verification are complete. One human

@@ -160,6 +160,25 @@ for platform in claude codex; do
   assert_success "$platform green gate exits zero"
   assert_empty_file "$RUN_OUT" "$platform green gate emits no model-visible stdout"
 
+  relative_home="$TEST_TMP/relative-home-$platform"
+  run_input "$input" env HOME="$relative_home" XDG_STATE_HOME='relative/state' \
+    CLAUDE_PROJECT_DIR="$root" GATE_CMD=true GOAL_GATE_CAP=8 GATE_SURFACE='surface.txt' \
+    GATE_AUTHORITY="$root/.gate-authority" GATE_PREFLIGHT_RECORD="$root/.gate-authority/preflight.env" \
+    bash -c 'cd "$1" && exec bash "$2"' _ "$TEST_TMP" "$script"
+  assert_success "$platform relative XDG_STATE_HOME falls back to the per-user state root"
+  assert_empty_file "$RUN_OUT" "$platform relative XDG_STATE_HOME green gate emits no model-visible stdout"
+  assert_path_absent "$TEST_TMP/relative" "$platform relative XDG_STATE_HOME creates no current-directory state"
+  TEST_COUNT=$((TEST_COUNT + 1))
+  if [ -d "$relative_home/.local/state/writing-goals" ]; then pass "$platform relative XDG_STATE_HOME uses HOME state"; else fail "$platform relative XDG_STATE_HOME did not use HOME state"; fi
+
+  inside_state="$root/.state"
+  run_input "$input" env HOME="$relative_home" XDG_STATE_HOME="$inside_state" \
+    CLAUDE_PROJECT_DIR="$root" GATE_CMD=true GOAL_GATE_CAP=8 GATE_SURFACE='surface.txt' \
+    GATE_AUTHORITY="$root/.gate-authority" GATE_PREFLIGHT_RECORD="$root/.gate-authority/preflight.env" bash "$script"
+  assert_success "$platform in-project absolute XDG_STATE_HOME returns a hook-valid response"
+  assert_terminal_json "$RUN_OUT" "$platform in-project absolute XDG_STATE_HOME fails closed"
+  assert_path_absent "$inside_state" "$platform in-project absolute XDG_STATE_HOME creates no project-local state"
+
   red_state="$TEST_TMP/red-$platform"
   mkdir -p "$red_state"
   i=1

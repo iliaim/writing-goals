@@ -14,8 +14,9 @@ does need a contract, choose one tier before authoring:
 
 - **Lightweight contract** — the default for normal interactive coding. Persist one concise draft
   with outcome, scope, exact checks, credible alternatives considered, and the observed result;
-  freeze it when that result is recorded. It is not lifecycle authority and does not need a
-  scheduler, hook, human approval receipt, or mandatory fresh verifier.
+  freeze it when that result is recorded. Store it under the installed `assets/state-path.sh`
+  external target root, not in the consuming checkout. It is not lifecycle authority and does not
+  need a scheduler, hook, human approval receipt, or mandatory fresh verifier.
 - **Full protected plan** — required only for unattended execution or an objective that needs
   multiple genuinely independent executable slices. It has a frozen plan, per-node contracts, a protected
   approval attestation, host-owned lifecycle state, and fresh verification.
@@ -84,8 +85,9 @@ the result the user needs, not a prescribed implementation sequence. Keep the co
 2. **Proof** — exact checks and pass signals that demonstrate the outcome, plus a specific manual
    observation only when automation cannot prove a material criterion.
 3. **Material limits** — preservation requirements, non-goals, writable paths, or resource
-   boundaries that affect this request. Repository-local resources are the default; ask before
-   widening the boundary.
+   boundaries that affect this request. Code changes stay within the authorized project scope;
+   writing-goals contracts and planning artifacts use its external per-user state root. Ask before
+   widening other resource boundaries.
 4. **Completion and stop** — when the evidence is sufficient to finish and what missing decision,
    access, or proof requires a human handoff. A blocked handoff reports the blocker and the specific
    unlock without claiming success.
