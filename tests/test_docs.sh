@@ -440,7 +440,7 @@ assert_not_contains "$(cat "$REPO_DIR/PLAN.md")" '`--force`' 'PLAN has no force-
 assert_not_contains "$(cat "$REPO_DIR/PLAN.md")" 'Status:.*draft|Ready for your review before build' 'PLAN does not describe the implemented system as a draft'
 
 assert_file_contains "$REPO_DIR/.github/workflows/ci.yml" 'ubuntu-' 'CI runs on Ubuntu'
-assert_file_contains "$REPO_DIR/.github/workflows/ci.yml" 'macos-' 'CI runs on macOS'
+assert_not_contains "$(cat "$REPO_DIR/.github/workflows/ci.yml")" 'macos-' 'CI uses Linux runners only'
 assert_file_contains "$REPO_DIR/.github/workflows/ci.yml" 'bash tests/run.sh' 'CI runs the portable contract suite'
 assert_file_contains "$REPO_DIR/.github/workflows/ci.yml" 'shellcheck' 'CI installs and runs ShellCheck on Ubuntu'
 assert_file_contains "$REPO_DIR/.github/workflows/ci.yml" 'shared/\*\.sh' 'CI includes the shared shell helper in ShellCheck'

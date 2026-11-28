@@ -441,7 +441,7 @@ automatically, and seek separate authorization for any one-hypothesis follow-up.
 
 ## Verify this checkout
 
-Run the same portable contract suite used by CI on macOS and Ubuntu:
+Run the same portable contract suite used by CI on Ubuntu (it also runs on macOS locally):
 
 ```bash
 bash tests/run.sh

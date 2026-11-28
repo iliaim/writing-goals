@@ -171,8 +171,9 @@ The acceptance command is:
 bash tests/run.sh
 ```
 
-CI runs it on Ubuntu and macOS. Ubuntu additionally installs and runs ShellCheck over the
-installer and production hook scripts; SC2294 is excluded because evaluating the explicitly
+CI runs it on Ubuntu only, because macOS runner minutes cost about ten times as much. The
+macOS-only `sandbox-exec` host-isolation proof therefore runs only in local macOS runs. CI also
+installs and runs ShellCheck over the installer and production hook scripts; SC2294 is excluded because evaluating the explicitly
 trusted `GATE_CMD` is the documented interface. Changes to a public environment variable, hook
 JSON contract, install target, goal schema, or trust model require corresponding tests and an
 update to this record.

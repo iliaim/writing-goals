@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   contracts:
     name: Contracts (${{ matrix.os }})
@@ -15,8 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         os:
+          # Linux only: macOS runner minutes are billed at about 10x Linux.
           - ubuntu-latest
-          - macos-latest
 
     steps:
       - name: Check out repository
@@ -29,13 +33,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes jq shellcheck
-
-      - name: Install jq on macOS
-        if: runner.os == 'macOS'
-        run: |
-          if ! command -v jq >/dev/null 2>&1; then
-            brew install jq
-          fi
 
       - name: Run portable contract suite
         run: bash tests/run.sh
