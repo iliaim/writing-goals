@@ -80,6 +80,8 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Changed
 
+- CI now runs on Ubuntu runners only; the macOS matrix entry was removed because macOS runner
+  minutes cost about ten times as much. The macOS-only `sandbox-exec` proof runs in local macOS runs.
 - Replaced the universal six-part, scenario-matrix goal contract with a concise outcome, useful proof,
   material limits, and completion or human-stop evidence for ordinary interactive work. Supporting
   context and scenario formats are conditional; protected plans remain required for unattended or

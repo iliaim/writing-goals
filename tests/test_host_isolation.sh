@@ -23,8 +23,8 @@ if [ "$contract_missing" -ne 0 ]; then
 fi
 
 if ! command -v sandbox-exec >/dev/null 2>&1 || ! sandbox-exec -p '(version 1) (allow default)' true >/dev/null 2>&1; then
-  # The executable proof is macOS-specific.  CI still checks the declared
-  # containment contract here; the macOS matrix entry runs the proof below.
+  # The executable proof is macOS-specific.  Linux CI still checks the declared
+  # containment contract here; run the suite on macOS locally for the proof below.
   pass 'G08_UNSUPPORTED_PROOF: sandbox-exec unavailable; dynamic proof runs on macOS'
   finish_tests
   exit $?
