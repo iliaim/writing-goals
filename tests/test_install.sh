@@ -91,6 +91,16 @@ run_command env HOME="$TEST_TMP/unlisted-home" bash "$altered_bundle/install.sh"
 assert_nonzero 'installer rejects unlisted bundle files'
 assert_file_contains "$RUN_ERR" 'files do not match MANIFEST.sha256' 'unlisted bundle file reports an inventory mismatch'
 
+incomplete_bundle="$TEST_TMP/incomplete-bundle"
+cp -R "$bundle" "$incomplete_bundle"
+rm "$incomplete_bundle/codex/SKILL.md"
+awk '$2 != "./codex/SKILL.md"' "$bundle/MANIFEST.sha256" > "$incomplete_bundle/MANIFEST.sha256"
+run_command env HOME="$TEST_TMP/incomplete-home" CODEX_HOME="$TEST_TMP/incomplete-home/.codex" \
+  bash "$incomplete_bundle/install.sh" codex
+assert_nonzero 'a self-consistent manifest cannot omit the Codex skill'
+assert_file_contains "$RUN_ERR" 'missing codex/SKILL.md' 'incomplete layout names the required file'
+assert_path_absent "$TEST_TMP/incomplete-home/.codex/skills/writing-goals" 'required-file rejection precedes installation'
+
 # A rollback-injection flag must never become permission to replace an occupied
 # single-host target. These selections do not stage the other host at all.
 single_claude_home="$TEST_TMP/single-claude-collision"

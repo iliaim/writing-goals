@@ -45,6 +45,10 @@ trap 'exit 143' TERM
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
+require_file() {
+  [ -f "$1" ] || fail "invalid bundle: missing $1"
+}
+
 require_bundle() (
   cd -- "$bundle_root" || return 1
   [ -f MANIFEST.sha256 ] || { fail 'invalid bundle: missing MANIFEST.sha256'; return 1; }
@@ -52,6 +56,20 @@ require_bundle() (
     fail 'invalid bundle: only regular files and directories are installable'
     return 1
   fi
+  require_file claude/SKILL.md
+  require_file codex/SKILL.md
+  for prefix in '' codex/; do
+    for path in shared/method.md shared/sha256.sh assets/state-path.sh assets/validate-markdown.sh \
+      assets/gate.claude.sh assets/gate.codex.sh assets/plan-lint.sh assets/render-planning-receipt.sh \
+      assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh \
+      assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh; do
+      require_file "$prefix$path"
+    done
+  done
+  for role in $roles; do
+    require_file "claude/agents/writing-goals-$role.md"
+    require_file "codex/agents/writing-goals-$role.toml"
+  done
   LC_ALL=C find . -type f ! -path './MANIFEST.sha256' -print | LC_ALL=C sort > "$work/bundle-files"
   if LC_ALL=C grep -Eqv '^[0-9a-f]{64}  \./.+' MANIFEST.sha256; then
     fail 'invalid bundle: malformed MANIFEST.sha256'
