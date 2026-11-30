@@ -138,6 +138,12 @@ platform constraints differ.
 Git history and tracked tests are the durable evidence for this work. Temporary task reports and
 local audit workspaces are intentionally ignored and are not evidence artifacts.
 
+- Bundle installation checks the manifest inventory and checksums before changing targets. Failed
+  rollback preserves recovery copies and reports their paths. Refresh and install use the caller's
+  working directory to resolve a relative `CODEX_HOME`.
+- Both installed skills include the structural plan linter. External navigation indices supply
+  `--repo` so repository-relative ownership checks use the consuming checkout.
+
 ## Boundaries and residual risk
 
 - The host-owned workflow is the only v1 continuation path; no separate scheduler or tracker
@@ -171,9 +177,8 @@ The acceptance command is:
 bash tests/run.sh
 ```
 
-CI runs it on Ubuntu only, because macOS runner minutes cost about ten times as much. The
+CI runs it on Ubuntu for pull requests and pushes to `main`, because macOS runner minutes cost about ten times as much. The
 macOS-only `sandbox-exec` host-isolation proof therefore runs only in local macOS runs. CI also
-installs and runs ShellCheck over the installer and production hook scripts; SC2294 is excluded because evaluating the explicitly
-trusted `GATE_CMD` is the documented interface. Changes to a public environment variable, hook
+runs the same ShellCheck command documented in [CONTRIBUTING.md](CONTRIBUTING.md). Changes to a public environment variable, hook
 JSON contract, install target, goal schema, or trust model require corresponding tests and an
 update to this record.

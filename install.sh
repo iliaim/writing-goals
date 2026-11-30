@@ -16,33 +16,78 @@ roles='planner challenger oracle-author maker verifier reviewer publisher'
 claude_target="$HOME/.claude/skills/writing-goals"
 claude_agents_dir="$HOME/.claude/agents"
 codex_root="${CODEX_HOME:-$HOME/.codex}"
+case "$codex_root" in /*) ;; *) codex_root="$PWD/$codex_root" ;; esac
 codex_target="$codex_root/skills/writing-goals"
 agents_dir="$codex_root/agents"
 work="$(mktemp -d "${TMPDIR:-/tmp}/writing-goals-install.XXXXXX")"
+work="$(CDPATH='' cd -- "$work" && pwd -P)"
 backup_targets=()
-backup_paths=()
+pending_target=''
+pending_backup=''
 created=()
 created_directories=()
 
-cleanup() { rm -rf -- "$work"; }
-trap cleanup EXIT HUP INT TERM
+finish() {
+  local status=$?
+  trap - EXIT
+  trap '' HUP INT TERM
+  if [ "$status" -ne 0 ] && ! rollback; then
+    printf 'ERROR: installation rollback was incomplete. Recovery files are in %s\n' "$work" >&2
+  else
+    rm -rf -- "$work"
+  fi
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; return 1; }
 
-require_bundle() {
-  local path
-  for path in claude/SKILL.md codex/SKILL.md shared/method.md shared/sha256.sh codex/shared/sha256.sh assets/state-path.sh assets/validate-markdown.sh assets/gate.codex.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/state-path.sh codex/assets/validate-markdown.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
-    [ -f "$bundle_root/$path" ] && [ ! -L "$bundle_root/$path" ] || { fail "invalid bundle: $path"; return 1; }
-  done
-  for role in $roles; do
-    [ -f "$bundle_root/claude/agents/writing-goals-$role.md" ] || { fail "invalid Claude bundle role: $role"; return 1; }
-    [ -f "$bundle_root/codex/agents/writing-goals-$role.toml" ] || { fail "invalid bundle role: $role"; return 1; }
-  done
-  if find "$bundle_root" -type l -print -quit | grep -q .; then
-    fail 'invalid bundle: symbolic links are not installable'
+require_file() {
+  [ -f "$1" ] || fail "invalid bundle: missing $1"
+}
+
+require_bundle() (
+  cd -- "$bundle_root" || return 1
+  [ -f MANIFEST.sha256 ] || { fail 'invalid bundle: missing MANIFEST.sha256'; return 1; }
+  if find . ! -type f ! -type d -print -quit | grep -q .; then
+    fail 'invalid bundle: only regular files and directories are installable'
     return 1
   fi
-}
+  require_file claude/SKILL.md
+  require_file codex/SKILL.md
+  for prefix in '' codex/; do
+    for path in shared/method.md shared/sha256.sh assets/state-path.sh assets/validate-markdown.sh \
+      assets/gate.claude.sh assets/gate.codex.sh assets/plan-lint.sh assets/render-planning-receipt.sh \
+      assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh \
+      assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh; do
+      require_file "$prefix$path"
+    done
+  done
+  for role in $roles; do
+    require_file "claude/agents/writing-goals-$role.md"
+    require_file "codex/agents/writing-goals-$role.toml"
+  done
+  LC_ALL=C find . -type f ! -path './MANIFEST.sha256' -print | LC_ALL=C sort > "$work/bundle-files"
+  if LC_ALL=C grep -Eqv '^[0-9a-f]{64}  \./.+' MANIFEST.sha256; then
+    fail 'invalid bundle: malformed MANIFEST.sha256'
+    return 1
+  fi
+  cut -c 67- MANIFEST.sha256 > "$work/manifest-files"
+  if ! cmp -s "$work/bundle-files" "$work/manifest-files"; then
+    fail 'invalid bundle: files do not match MANIFEST.sha256'
+    return 1
+  fi
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 -c --status MANIFEST.sha256
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c --status MANIFEST.sha256
+  else
+    fail 'SHA-256 requires shasum or sha256sum'
+  fi || { fail 'invalid bundle: checksum verification failed'; return 1; }
+)
 
 same_tree() {
   [ -d "$1" ] && [ ! -L "$1" ] && ! find "$1" -type l -print -quit | grep -q . && diff -qr "$1" "$2" >/dev/null 2>&1
@@ -105,12 +150,13 @@ preflight_file() {
 }
 
 backup_target() {
-  local target="$1" backup
+  local target="$1"
   if [ -e "$target" ] || [ -L "$target" ]; then
-    backup="$work/backup-${#backup_targets[@]}"
-    mv "$target" "$backup" || return 1
+    pending_target="$target"
+    pending_backup="$work/backup-${#backup_targets[@]}"
+    mv "$target" "$pending_backup" || return 1
     backup_targets+=("$target")
-    backup_paths+=("$backup")
+    pending_backup=''
   else
     created+=("$target")
   fi
@@ -133,17 +179,25 @@ ensure_directory() {
 }
 
 rollback() {
-  local index failed=0
+  local index backup failed=0
   for ((index = ${#created[@]} - 1; index >= 0; index--)); do
     rm -rf -- "${created[$index]}" || failed=1
   done
   for ((index = ${#backup_targets[@]} - 1; index >= 0; index--)); do
-    rm -rf -- "${backup_targets[$index]}" || failed=1
-    mv -- "${backup_paths[$index]}" "${backup_targets[$index]}" || failed=1
+    backup="$work/backup-$index"
+    if ! rm -rf -- "${backup_targets[$index]}" ||
+       ! mv -- "$backup" "${backup_targets[$index]}"; then
+      printf 'ERROR: restore %s to %s\n' "$backup" "${backup_targets[$index]}" >&2
+      failed=1
+    fi
   done
   for ((index = ${#created_directories[@]} - 1; index >= 0; index--)); do
     rmdir "${created_directories[$index]}" 2>/dev/null || true
   done
+  if [ -e "$pending_backup" ] || [ -L "$pending_backup" ]; then
+    printf 'ERROR: inspect interrupted backup %s for %s\n' "$pending_backup" "$pending_target" >&2
+    failed=1
+  fi
   [ "$failed" -eq 0 ]
 }
 
@@ -228,8 +282,5 @@ case "$selection" in
     ;;
 esac
 
-if ! install_selection; then
-  rollback || fail 'installation failed and rollback was incomplete'
-  exit 1
-fi
+install_selection || { fail 'installation failed'; exit 1; }
 printf 'Installed writing-goals copies for %s.\n' "$selection"

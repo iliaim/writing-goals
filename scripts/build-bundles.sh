@@ -42,7 +42,7 @@ for entry in claude codex shared assets; do
 done
 # These source-side renderers are installed as host-native assets because the
 # review gate must be callable from the installed skill, not only this checkout.
-for tool in render-planning-receipt.sh validate-review-packet.sh review-impact.sh preflight-verification-commands.sh render-scoped-review-receipt.sh validate-scoped-review.sh; do
+for tool in plan-lint.sh render-planning-receipt.sh validate-review-packet.sh review-impact.sh preflight-verification-commands.sh render-scoped-review-receipt.sh validate-scoped-review.sh; do
   cp -p "$source_root/scripts/$tool" "$stage/assets/$tool"
   cp -p "$source_root/scripts/$tool" "$stage/codex/assets/$tool"
 done
@@ -65,7 +65,7 @@ fi
 
 (
   cd "$stage"
-  LC_ALL=C find . -type f ! -name MANIFEST.sha256 -print | LC_ALL=C sort |
+  LC_ALL=C find . -type f ! -path './MANIFEST.sha256' -print | LC_ALL=C sort |
     while IFS= read -r file; do
       digest="$(wg_sha256_file "$file")" || exit 1
       printf '%s  %s\n' "$digest" "$file"

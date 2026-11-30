@@ -12,7 +12,7 @@ contract. It does not configure unattended execution automatically.
 | Platform | Invoke | Install target |
 |---|---|---|
 | Claude Code | `/writing-goals` | `~/.claude/skills/writing-goals` and namespaced role files in `~/.claude/agents/` |
-| Codex | `$writing-goals` or `/skills` | `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals` |
+| Codex | `$writing-goals` or `/skills` | `${CODEX_HOME:-$HOME/.codex}/skills/writing-goals` and namespaced role files in `${CODEX_HOME:-$HOME/.codex}/agents/` |
 
 The method is platform-neutral. The ready-to-use adapters in this repository support these two
 platforms.
@@ -47,8 +47,9 @@ The installer refuses an occupied target unless it already contains an identical
 bundle. It has no force-overwrite option: inspect and manually replace only the exact target if an
 upgrade must replace user-owned content.
 
-Claude role definitions are installed in the user-level `~/.claude/agents/` directory and are
-available across that user's projects. The installer preserves unrelated agent files.
+The user-level role files are available across that user's projects. The installer preserves
+unrelated agent files. A relative `CODEX_HOME` is resolved from the directory where you run install
+or refresh.
 
 ## Private goal state
 

@@ -95,6 +95,24 @@ jq '.extra="reject"' "$same" > "$TEST_TMP/unknown.json"
 run_command "$classifier" --base "$base" --current "$TEST_TMP/unknown.json"
 assert_nonzero 'unknown manifest fields fail closed'
 
+graph_variant() {
+  local file="$1" filter="$2" raw digest
+  raw="$(jq -cS "del(.revision_digest) | $filter" "$base")"
+  digest="sha256:$(printf '%s' "$raw" | wg_sha256_stdin)"
+  jq --arg digest "$digest" '.revision_digest=$digest' <<< "$raw" > "$file"
+}
+graph_variant "$TEST_TMP/converging.json" '
+  .nodes[0] as $sample |
+  .nodes = [range(0; 16) as $layer | range(0; 2) as $lane |
+    $sample | .id = "\($layer)-\($lane)" |
+    .dependencies = (if $layer == 0 then [] else ["\($layer - 1)-0", "\($layer - 1)-1"] end)]'
+run_command "$classifier" --base "$TEST_TMP/converging.json" --current "$TEST_TMP/converging.json"
+assert_success 'converging dependency graph is accepted'
+graph_variant "$TEST_TMP/cycle.json" '.nodes[0].dependencies = ["b"]'
+run_command "$classifier" --base "$base" --current "$TEST_TMP/cycle.json"
+assert_nonzero 'dependency cycles are rejected'
+assert_file_contains "$RUN_ERR" 'contains a cycle' 'cycle rejection names the graph error'
+
 commands="$TEST_TMP/commands.json"
 jq -n '{schema:"writing-goals-command-manifest/v1",commands:[{id:"shell",argv:["bash","-n","-c","if true; then printf ok; fi"],expected_exit:0},{id:"jq",argv:["jq",".foo"],expected_exit:0}]}' > "$commands"
 run_command "$preflight" --manifest "$commands"

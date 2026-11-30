@@ -66,4 +66,7 @@ run_command bash "$receipt_renderer" \
   --output "$TEST_TMP/incomplete-challenge.json"
 assert_nonzero 'G15_CHALLENGE_RECEIPT: challenger receipt requires independent-agent metadata'
 
+run_command bash "$validator" --plan "$plan" --manifest "$manifest" --challenge "$challenge" --output "$TEST_TMP"
+assert_nonzero 'review packet rejects a directory output path'
+
 finish_tests

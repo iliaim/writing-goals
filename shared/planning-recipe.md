@@ -4,6 +4,11 @@ okf_version: "0.2"
 
 # Full protected-plan recipe
 
+From the installed skill, run `assets/plan-lint.sh --repo REPOSITORY --plan PLAN --manifest MANIFEST --index INDEX`
+with absolute paths to check an externally stored plan against its target checkout. In a source
+checkout, the same command is available at `scripts/plan-lint.sh`. Existing in-repository indices
+can infer the target when `--repo` is omitted.
+
 This recipe applies only to unattended or genuinely independent multi-slice work. It records a bounded, human-approved
 decomposition; it is not a scheduler, task queue, or mutable execution state. Normal interactive
 work uses the lightweight contract in `assets/goal.md.tmpl` instead.
@@ -60,7 +65,7 @@ case aliases, and Unicode normalization where
 the target volume treats them as equivalent, and escalate if it cannot establish disjoint ownership.
 
 For each draft revision, compare the candidate to the immediately preceding reviewed baseline.
-`scripts/review-impact.sh` has no runtime caller in this repository: the host or caller supplies the
+`assets/review-impact.sh` has no runtime caller in this repository: the host or caller supplies the
 base manifest and must establish that it is the latest reviewed revision. If its identity or reviewed
 status is unknown, bypass delta classification and use full review. The helper classifies only the
 manifests supplied to it. It compares the closed-world `writing-goals-review-manifest/v1`: presentation-
@@ -78,7 +83,7 @@ pass, and optional preferences do not block. Scoped receipts record pass or fail
 they cannot approve, activate, close, or replace a plan.
 
 Verification commands use `writing-goals-command-manifest/v1` and the argv-only
-`scripts/preflight-verification-commands.sh`. It resolves executables and syntax-checks only
+`assets/preflight-verification-commands.sh`. It resolves executables and syntax-checks only
 supported `bash|sh|zsh -n` forms; it never executes arbitrary commands or treats prose as proof.
 The host derives that manifest from the frozen plan's exact `execution_recipe.evidence` entries and
 binds its digest to the frozen plan before treating a passing preflight as a hard gate. The shipped

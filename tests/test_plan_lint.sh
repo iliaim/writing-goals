@@ -243,4 +243,11 @@ for case_name in fake-task-class expanded-node-missing-depends write-collision; 
     "$assertion_id: $case_name rejects for its declared invariant"
 done
 
+external_plan="$TEST_TMP/external-plan"
+cp -R "$fixtures/valid" "$external_plan"
+run_command bash "$linter" --plan "$external_plan/plan.yml" --manifest "$external_plan/manifest.json" --index "$external_plan/index.md" --repo "$REPO_DIR"
+assert_success 'an external plan can validate paths against its target checkout'
+run_command bash "$linter" --plan "$external_plan/plan.yml" --manifest "$external_plan/manifest.json" --index "$external_plan/index.md" --repo "$external_plan"
+assert_nonzero 'external plan lint rejects a target outside a Git checkout'
+
 finish_tests

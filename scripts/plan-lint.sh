@@ -4,7 +4,7 @@
 # approval.
 set -u
 
-usage() { printf '%s\n' 'usage: plan-lint.sh --plan PLAN --manifest MANIFEST --index INDEX' >&2; exit 2; }
+usage() { printf '%s\n' 'usage: plan-lint.sh --plan PLAN --manifest MANIFEST --index INDEX [--repo REPOSITORY]' >&2; exit 2; }
 fail() { printf 'plan-lint: %s\n' "$1" >&2; exit 1; }
 
 physical_pwd() {
@@ -17,12 +17,12 @@ physical_pwd() {
   printf '%s' "$output"
 }
 
-plan= manifest= index=
+plan= manifest= index= repo=
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --plan|--manifest|--index)
+    --plan|--manifest|--index|--repo)
       [ "$#" -ge 2 ] || usage
-      case "$1" in --plan) plan=$2 ;; --manifest) manifest=$2 ;; --index) index=$2 ;; esac
+      case "$1" in --plan) plan=$2 ;; --manifest) manifest=$2 ;; --index) index=$2 ;; --repo) [ -n "$2" ] || usage; repo=$2 ;; esac
       shift 2 ;;
     *) usage ;;
   esac
@@ -34,8 +34,8 @@ case "$index_dir" in
   */*) index_dir=${index_dir%/*}; [ -n "$index_dir" ] || index_dir=/ ;;
   *) index_dir=. ;;
 esac
-repo_root_output="$(git -C "$index_dir" rev-parse --show-toplevel 2>/dev/null && printf '\001')" ||
-  fail 'index must be inside a Git checkout for repo-relative path validation'
+repo_root_output="$(git -C "${repo:-$index_dir}" rev-parse --show-toplevel 2>/dev/null && printf '\001')" ||
+  fail 'use --repo to name the target Git checkout when the index is stored outside it'
 repo_root_output=${repo_root_output%$'\001'}
 case "$repo_root_output" in *$'\n') repo_root=${repo_root_output%$'\n'} ;; *) fail 'unable to resolve repository root' ;; esac
 case "$repo_root" in *[[:cntrl:]]*) fail 'repository root contains unsupported control characters' ;; esac

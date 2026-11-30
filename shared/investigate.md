@@ -2,12 +2,11 @@
 okf_version: "0.2"
 ---
 
-# Investigate — zero-assumption repo discovery
+# Investigate the repository and its checks
 
-Run this **before** authoring a goal. You are finding the real verification surface, the exact
-command, its determinism, and its scope — by **reading**, not guessing. Every finding lands in the
-**MUST-ASK vs DERIVE-then-CONFIRM** split (bottom). Anything you cannot confirm by reading is not a
-detail to smooth over — it is a STOP.
+Before authoring a goal, find the strongest available verification, its exact command, and its
+scope. Resolve ordinary uncertainty through repository inspection or a safe check. Ask when a
+material choice or unavailable fact belongs to the user.
 
 ## 1. Enumerate verification surfaces — then rank, don't grab the first
 
@@ -47,28 +46,25 @@ Confirm the command **exists** by reading, in this order of authority:
 | Rust | `Cargo.toml` | `cargo test`, workspace members |
 | Go | tree | `go test ./...`, build tags |
 
-- **Confirm PRESENCE by reading** — a command someone "said to use" but that isn't in config is
-  **unverified** → vacuous-gate risk. CI yaml is the strongest source: it's what green *actually* means.
-- **Only run a command after inspecting exactly what it does.** Reading proves existence; that's enough
-  for discovery.
-- **Never run side-effectful commands during discovery** — anything that touches a **DB / network**,
-  **costs money**, or runs **> ~30s**. Read it; don't fire it.
+- Confirm the command and read its implementation before running it. Use CI configuration to
+  identify the checks that actually run for changes.
+- Choose safe, proportionate discovery checks. Inspect a command first if it could modify shared
+  state, access external services, or incur costs.
 
-## 3. Determinism — no single-sample gates on the unconfirmed
+## 3. Check whether the result is reliable
 
-- **Flaky, or determinism unknown → MUST-ASK.** Do not assume stable.
-- If you must gate anyway, gate on **N consecutive clean runs** or a **known-stable subset**, not one pass.
-- **Ban single-sample gates** on any surface you haven't confirmed deterministic — one green run of a
-  flaky suite is noise, and a loop will happily exit on that noise.
+Review known failures and test setup for dependencies on time, order, network, shared state, or
+randomness. If a check is flaky, diagnose and stabilize it or use a reliable behavioral check
+that covers the same acceptance criterion. Repeated green runs alone do not resolve known
+flakiness. When dependable evidence is unavailable, record the limitation and ask only if it
+changes the required proof.
 
-## 4. Scope — resolve the command where it runs
+## 4. Run checks at the scope of the outcome
 
-- **Monorepo → detect workspaces** (`workspaces` in `package.json`, `[workspace]` in `Cargo.toml`,
-  pnpm/nx/turbo configs, `go.work`).
-- **Ask which package** the outcome lives in (MUST-ASK if ambiguous), then **resolve the command at
-  that package's scope** (`pnpm --filter pkg test`, `cargo test -p pkg`).
-- **Never confirm-run a whole-monorepo command** — it's slow, often side-effectful, and hides which
-  package actually failed.
+Find the owning package from the implementation and workspace configuration. Run its targeted
+checks first and add repository-wide checks when the change crosses package boundaries or the
+project's acceptance command requires them. Ask about package scope only when the intended
+outcome remains materially ambiguous after inspection.
 
 ## 5. Environment baseline — proportionate to the tier
 
@@ -88,14 +84,12 @@ Confirm the command **exists** by reading, in this order of authority:
 | Test/build command located in config | **DERIVE-then-CONFIRM** (log if it resolved ambiguity) |
 | File paths, iteration cap, *relative* improvement target | **DERIVE-then-CONFIRM** |
 | Absolute threshold (coverage %, latency SLA, "fast enough") | **MUST-ASK** — never invent |
-| Determinism unknown / suite flaky | **MUST-ASK** (or N-clean-runs) |
+| Determinism unknown / suite flaky | **DERIVE-then-CONFIRM** by investigating reliability. Ask if the required proof remains unavailable. |
 | Which package (ambiguous monorepo) | **MUST-ASK** |
 | Only a weak proxy for a behavioral goal | **MUST-ASK** |
 | Definition-of-done / constraints that must not regress | **MUST-ASK** |
 
-**Worked example.** Goal: "make the checkout API faster." Read `package.json` → `bench:checkout`
-script exists (present ✓); `.github/workflows/ci.yml` runs it on a fixed dataset (deterministic ✓);
-repo is a pnpm monorepo → resolve to `pnpm --filter @app/checkout bench` (scope ✓); baseline runs
-clean locally (baseline green ✓). **But** "faster" has no number → the target is **MUST-ASK**: either
-the human gives an absolute p95, or default to *relative* (≥X% below a committed baseline) **and log
-it**. Do not invent "200ms."
+**Worked example.** For “make the checkout API faster,” find the checkout package and its benchmark,
+then inspect the workload and measure variation before using a result as acceptance evidence.
+Record an agreed relative target against the measured baseline, or obtain the absolute target from
+the user when the outcome depends on one.

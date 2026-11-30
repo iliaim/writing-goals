@@ -50,6 +50,13 @@ will follow Semantic Versioning once the public compatibility surface is declare
 
 ### Fixed
 
+- Resolve relative `CODEX_HOME` from the caller directory for both install and refresh. Reject
+  incomplete or changed bundles and retain recovery files when installation rollback is incomplete.
+- Ship the full-plan linter with both skills and allow external plan files with an explicit target
+  checkout. Planning artifact writers now report failed output writes.
+- Validate dependency cycles without repeatedly walking shared prerequisites. Give contributors
+  the same ShellCheck command used by CI and avoid duplicate branch-push runs for pull requests.
+
 - Installed the bundled Claude role definitions at their documented user-level agent location and
   included them in explicit refresh backups; full-tier Claude roles are available after installing
   the skill bundle.

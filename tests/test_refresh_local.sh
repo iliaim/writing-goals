@@ -70,6 +70,7 @@ cp "$REPO_DIR/scripts/build-bundles.sh" "$refresh_source/scripts/build-bundles.s
 cp "$REPO_DIR/shared/sha256.sh" "$refresh_source/shared/sha256.sh"
 cp "$REPO_DIR/scripts/refresh-local.sh" "$refresh_source/scripts/refresh-local.sh"
 cp "$REPO_DIR/scripts/render-planning-receipt.sh" "$refresh_source/scripts/render-planning-receipt.sh"
+cp "$REPO_DIR/scripts/plan-lint.sh" "$refresh_source/scripts/plan-lint.sh"
 cp "$REPO_DIR/scripts/validate-review-packet.sh" "$refresh_source/scripts/validate-review-packet.sh"
 cp "$REPO_DIR/scripts/review-impact.sh" "$refresh_source/scripts/review-impact.sh"
 cp "$REPO_DIR/scripts/preflight-verification-commands.sh" "$refresh_source/scripts/preflight-verification-commands.sh"
@@ -91,7 +92,7 @@ run_command git init --bare --quiet "$refresh_remote"
 assert_success 'G09_VERSION_STATUS: local test remote is available'
 run_command git -C "$refresh_source" push --quiet "$refresh_remote" 'HEAD:refs/heads/main'
 assert_success 'G09_VERSION_STATUS: local test remote has the fixture predecessor'
-run_command git -C "$refresh_source" add VERSION install.sh shared/sha256.sh scripts/build-bundles.sh scripts/refresh-local.sh scripts/render-planning-receipt.sh scripts/validate-review-packet.sh scripts/review-impact.sh scripts/preflight-verification-commands.sh scripts/render-scoped-review-receipt.sh scripts/validate-scoped-review.sh tests/run.sh
+run_command git -C "$refresh_source" add VERSION install.sh shared/sha256.sh scripts/build-bundles.sh scripts/refresh-local.sh scripts/render-planning-receipt.sh scripts/plan-lint.sh scripts/validate-review-packet.sh scripts/review-impact.sh scripts/preflight-verification-commands.sh scripts/render-scoped-review-receipt.sh scripts/validate-scoped-review.sh tests/run.sh
 assert_success 'G09_SAFE_REFRESH: clone stages its sequence-checking suite stub'
 run_command git -C "$refresh_source" -c user.name='writing-goals test' -c user.email='test@example.invalid' commit -qm 'test: add refresh suite stub'
 assert_success 'G09_SAFE_REFRESH: clone is clean before refresh'
@@ -99,6 +100,9 @@ run_command git -C "$refresh_source" remote add origin "$refresh_remote"
 assert_success 'G09_VERSION_STATUS: local test remote is the fixture origin'
 run_command git -C "$refresh_source" fetch --quiet origin 'refs/heads/main:refs/remotes/origin/main'
 assert_success 'G09_VERSION_STATUS: local test remote tracking ref is available'
+run_command env HOME="$TEST_TMP/no-upstream-home" bash "$refresh_source/scripts/refresh-local.sh" --check-updates
+assert_nonzero 'update check without a configured upstream fails'
+assert_file_contains "$RUN_ERR" 'requires a branch upstream' 'missing upstream has an actionable diagnostic'
 run_command git -C "$refresh_source" branch --set-upstream-to=origin/main refresh-test
 assert_success 'G09_VERSION_STATUS: test branch tracks the local test remote'
 
@@ -109,7 +113,9 @@ assert_nonzero 'G09_SAFE_REFRESH: clean temporary home still requires explicit i
 assert_path_absent "$refresh_home/.claude/skills/writing-goals" 'G09_SAFE_REFRESH: no-opt-in refresh leaves Claude untouched'
 assert_path_absent "$refresh_home/.codex/skills/writing-goals" 'G09_SAFE_REFRESH: no-opt-in refresh leaves Codex untouched'
 
-run_command env HOME="$refresh_home" CODEX_HOME="$refresh_home/.codex" WG_REFRESH_SUITE_MARKER="$refresh_suite_marker" WG_REFRESH_EXPECT_EMPTY_TARGETS=1 bash "$refresh_script" --install all
+mkdir -p "$refresh_home"
+run_command env HOME="$refresh_home" CODEX_HOME=.codex WG_REFRESH_SUITE_MARKER="$refresh_suite_marker" WG_REFRESH_EXPECT_EMPTY_TARGETS=1 \
+  bash -c 'cd "$HOME" && bash "$1" --install all' _ "$refresh_script"
 assert_success 'G09_SAFE_REFRESH: clean temporary-home refresh installs both platforms'
 TEST_COUNT=$((TEST_COUNT + 1))
 if [ -f "$refresh_suite_marker" ]; then
@@ -201,5 +207,22 @@ run_command diff -ru "$restore_before/.claude" "$refresh_home/.claude"
 assert_success 'G09_COLLISION_ROLLBACK: failed refresh restores the Claude preimage'
 run_command diff -ru "$restore_before/.codex" "$refresh_home/.codex"
 assert_success 'G09_COLLISION_ROLLBACK: failed refresh restores the Codex tree and agents'
+
+restore_shim="$TEST_TMP/failed-refresh-restore"
+mkdir "$restore_shim"
+cp "$REPO_DIR/tests/fixtures/install/failing-mv.sh" "$restore_shim/mv"
+chmod +x "$restore_shim/mv"
+sleep 1
+failed_restore_target="$refresh_home/.codex/agents/writing-goals-publisher.toml"
+run_command env HOME="$refresh_home" CODEX_HOME="$refresh_home/.codex" WG_REFRESH_SUITE_MARKER="$refresh_suite_marker" \
+  PATH="$restore_shim:$PATH" REAL_MV="$(command -v mv)" WG_FAIL_RESTORE=1 WG_FAIL_MV_SOURCE="$failed_restore_target" \
+  WG_INSTALL_FAIL_AFTER_STAGE=codex bash "$refresh_script" --install all
+assert_nonzero 'refresh reports an incomplete restore'
+assert_file_contains "$RUN_ERR" 'Recovery files are in' 'incomplete refresh names its recovery directory'
+recovery_root="$(sed -n 's/^ERROR: refresh rollback was incomplete. Recovery files are in //p' "$RUN_ERR")"
+run_command cmp "$restore_before/.codex/agents/writing-goals-publisher.toml" "$recovery_root/codex-agents/writing-goals-publisher.toml"
+assert_success 'refresh preserves the failed role restore in its backup'
+run_command diff -ru "$restore_before/.claude" "$refresh_home/.claude"
+assert_success 'refresh restores remaining targets after one failed restore'
 
 finish_tests

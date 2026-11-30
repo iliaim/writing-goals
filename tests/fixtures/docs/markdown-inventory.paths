@@ -75,7 +75,6 @@ tests/fixtures/plan-lint/unknown-dependency/index.md
 tests/fixtures/plan-lint/valid/index.md
 tests/fixtures/plan-lint/write-collision/index.md
 tests/fixtures/planning-receipts/README.md
-tests/fixtures/planning-receipts/copied-policy/role-prompt.md
 tests/fixtures/publication/README.md
 tests/fixtures/redaction/README.md
 tests/fixtures/retention/README.md
