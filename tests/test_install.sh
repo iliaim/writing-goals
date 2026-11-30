@@ -60,7 +60,7 @@ assert_nonzero 'G09 installed targets do not retain source paths'
 run_command env HOME="$home" CODEX_HOME="$home/.codex" bash "$installer" all
 assert_success 'G09 all is idempotent for its own copy layout'
 
-for missing_asset in claude/agents/writing-goals-maker.md codex/shared/sha256.sh assets/state-path.sh assets/validate-markdown.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/state-path.sh codex/assets/validate-markdown.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
+for missing_asset in assets/gate.claude.sh claude/agents/writing-goals-maker.md codex/shared/sha256.sh assets/state-path.sh assets/validate-markdown.sh assets/render-planning-receipt.sh assets/validate-review-packet.sh assets/review-impact.sh assets/preflight-verification-commands.sh assets/render-scoped-review-receipt.sh assets/validate-scoped-review.sh codex/assets/state-path.sh codex/assets/validate-markdown.sh codex/assets/render-planning-receipt.sh codex/assets/validate-review-packet.sh codex/assets/review-impact.sh codex/assets/preflight-verification-commands.sh codex/assets/render-scoped-review-receipt.sh codex/assets/validate-scoped-review.sh; do
   broken_bundle="$TEST_TMP/broken-$(printf '%s' "$missing_asset" | tr '/' '-')"
   cp -R "$bundle" "$broken_bundle"
   rm -f "$broken_bundle/$missing_asset"
@@ -71,6 +71,25 @@ for missing_asset in claude/agents/writing-goals-maker.md codex/shared/sha256.sh
   assert_path_absent "$broken_home/.claude/agents/writing-goals-maker.md" "G09 missing-asset rejection leaves Claude roles untouched ($missing_asset)"
   assert_path_absent "$broken_home/.codex/skills/writing-goals" "G09 missing-asset rejection leaves Codex untouched ($missing_asset)"
 done
+
+relative_home="$TEST_TMP/relative-home"
+mkdir -p "$relative_home"
+run_command env HOME="$relative_home" CODEX_HOME='relative codex' bash -c 'cd "$HOME" && bash "$1" codex' _ "$installer"
+assert_success 'relative CODEX_HOME resolves from the caller directory'
+assert_copy_tree "$relative_home/relative codex/skills/writing-goals" 'relative Codex skill is installed under the caller directory'
+
+altered_bundle="$TEST_TMP/altered-bundle"
+cp -R "$bundle" "$altered_bundle"
+printf '%s\n' 'changed' >> "$altered_bundle/assets/gate.claude.sh"
+run_command env HOME="$TEST_TMP/altered-home" bash "$altered_bundle/install.sh" claude
+assert_nonzero 'installer rejects a bundle whose tracked checksum changed'
+assert_file_contains "$RUN_ERR" 'checksum verification failed' 'checksum rejection identifies the failure'
+
+cp "$bundle/assets/gate.claude.sh" "$altered_bundle/assets/gate.claude.sh"
+printf '%s\n' 'unlisted' > "$altered_bundle/assets/unlisted"
+run_command env HOME="$TEST_TMP/unlisted-home" bash "$altered_bundle/install.sh" claude
+assert_nonzero 'installer rejects unlisted bundle files'
+assert_file_contains "$RUN_ERR" 'files do not match MANIFEST.sha256' 'unlisted bundle file reports an inventory mismatch'
 
 # A rollback-injection flag must never become permission to replace an occupied
 # single-host target. These selections do not stage the other host at all.
@@ -156,6 +175,16 @@ assert_success 'G09 failed backup move leaves Claude preimage without later muta
 run_command diff -ru "$backup_failure_before/.codex" "$backup_failure_home/.codex"
 assert_success 'G09_COLLISION_ROLLBACK: failed backup move leaves Codex tree and agents unchanged'
 
+partial_backup_tmp="$TEST_TMP/partial-backup-tmp"
+mkdir "$partial_backup_tmp"
+run_command env HOME="$backup_failure_home" TMPDIR="$partial_backup_tmp" CODEX_HOME="$backup_failure_home/.codex" \
+  REAL_MV="$real_mv" WG_FAIL_MV_SOURCE="$backup_failure_home/.codex/skills/writing-goals" WG_PARTIAL_BACKUP=1 \
+  PATH="$backup_shim_dir:$PATH" bash "$installer" all
+assert_nonzero 'a partially completed backup move aborts installation'
+assert_file_contains "$RUN_ERR" 'inspect interrupted backup' 'an interrupted backup is identified for inspection'
+run_command diff -ru "$backup_failure_before/.codex" "$backup_failure_home/.codex"
+assert_success 'a partial backup is never restored over an intact original'
+
 # A real copy failure is not allowed to be masked by later successful role
 # copies. The wrapper fails only the Codex tree publication; all later copy
 # commands remain possible, so a successful installer exit would prove an
@@ -184,5 +213,17 @@ run_command diff -ru "$copy_failure_before/.claude" "$copy_failure_home/.claude"
 assert_success 'G09_COLLISION_ROLLBACK: intermediate copy failure restores Claude tree'
 run_command diff -ru "$copy_failure_before/.codex" "$copy_failure_home/.codex"
 assert_success 'G09_COLLISION_ROLLBACK: intermediate copy failure restores Codex tree and agents'
+
+recovery_home="$TEST_TMP/recovery-home"
+recovery_tmp="$TEST_TMP/recovery-tmp"
+mkdir -p "$recovery_home/.claude/skills/writing-goals" "$recovery_tmp"
+printf 'original skill\n' > "$recovery_home/.claude/skills/writing-goals/KEEP"
+run_command env HOME="$recovery_home" TMPDIR="$recovery_tmp" CODEX_HOME="$recovery_home/.codex" \
+  REAL_MV="$real_mv" WG_FAIL_MV_SOURCE="$recovery_home/.claude/skills/writing-goals" \
+  WG_FAIL_RESTORE=1 WG_INSTALL_FAIL_AFTER_STAGE=codex PATH="$backup_shim_dir:$PATH" bash "$installer" all
+assert_nonzero 'incomplete rollback reports failure'
+assert_file_contains "$RUN_ERR" 'Recovery files are in' 'rollback reports where the original copy survives'
+recovery_copy="$(find "$recovery_tmp" -name KEEP -print)"
+assert_file_contains "$recovery_copy" '^original skill$' 'failed restore retains the original installation'
 
 finish_tests

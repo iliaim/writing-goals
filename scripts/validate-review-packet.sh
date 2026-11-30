@@ -60,9 +60,12 @@ else
 fi
 printf '%s\n' "$challenge_digest" | grep -Eq '^[0-9a-f]{64}$' || fail 'challenge receipt digest is invalid'
 
-tmp=$(mktemp "${TMPDIR:-/tmp}/writing-goals-review-packet.XXXXXX") || exit 1
-trap 'rm -f "$tmp"' EXIT HUP INT TERM
+[ ! -d "$output" ] || fail 'output must be a file'
+tmp=$(mktemp -- "$(dirname -- "$output")/.writing-goals.XXXXXX") || fail 'cannot stage review packet gate'
+trap 'rm -f -- "$tmp"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 jq -cn --arg plan "$expected_digest" --arg challenge "sha256:$challenge_digest" \
   '{schema:"writing-goals-review-packet/v1",plan_manifest_digest:$plan,challenge_receipt_digest:$challenge,challenge_status:"pass",presentation_gate:"challenge_passed"}' >"$tmp" || fail 'cannot render review packet gate'
-mv "$tmp" "$output" || fail 'cannot publish review packet gate'
-trap - EXIT HUP INT TERM
+mv -f -- "$tmp" "$output" || fail 'cannot publish review packet gate'

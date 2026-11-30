@@ -76,7 +76,7 @@ A reviewer should be able to reproduce the named proof when risk warrants it; th
 requires an independent fresh verifier. Use a fresh challenge when it can resolve material scope,
 acceptance, or risk uncertainty. Record unresolved material findings and address them before
 acceptance. For a full-plan presentation, challenge the exact plan and run
-`scripts/validate-review-packet.sh`; the receipt validates shape and freshness, not reviewer
+`assets/validate-review-packet.sh`; the receipt validates shape and freshness, not reviewer
 identity. Without host-owned dispatch and enforcement, describe the challenge as cooperative.
 
 Stop when no defensible path remains under the authorized scope. Report the evidence, blocker, and

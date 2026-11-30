@@ -56,9 +56,19 @@ for role_file in "$REPO_DIR/claude/agents"/writing-goals-*.md; do
 done
 assert_not_contains "$(cat "$capsule" "$receipt")" '(approve|select|dispatch).*(automatically|automated)|(automatically|automated).*(approve|select|dispatch)' 'G14_NO_AUTOMATED_SEMANTIC_APPROVAL: renderers never automate approval or dispatch'
 
-for case_name in duplicate-plan copied-policy automated-approval generated-dispatch; do
-  run_command bash "$receipt" --validate-fixture "$fixtures/$case_name"
-  assert_nonzero "G14_${case_name}: prohibited persistent or automated fixture is rejected"
+for forbidden_flag in --semantic-approval --selected-task --dispatch --role-policy; do
+  run_command bash "$receipt" --plan "$plan" --manifest "$manifest" --role writing-goals-reviewer \
+    --status pass --findings-ref findings.md --evidence-ref evidence.md --follow-up-ref next.md \
+    --output "$TEST_TMP/forbidden.json" "$forbidden_flag" yes
+  assert_nonzero "production receipt CLI rejects $forbidden_flag"
+  assert_path_absent "$TEST_TMP/forbidden.json" "rejected $forbidden_flag writes no receipt"
+done
+
+for bad_output in "$TEST_TMP" "$TEST_TMP/missing/receipt.json"; do
+  run_command bash "$capsule" --plan "$plan" --manifest "$manifest" --role writing-goals-challenger --output "$bad_output"
+  assert_nonzero 'capsule rejects an unusable output path'
+  run_command bash "$receipt" --plan "$plan" --manifest "$manifest" --role writing-goals-reviewer --status needs_human --findings-ref findings.md --evidence-ref evidence.md --follow-up-ref next.md --output "$bad_output"
+  assert_nonzero 'planning receipt rejects an unusable output path'
 done
 
 finish_tests

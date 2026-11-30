@@ -156,7 +156,7 @@ the parent outcome.
 
 Use an independent challenge when it can resolve material scope, acceptance, or risk uncertainty.
 For a full protected plan, the exact-plan challenge and
-`scripts/validate-review-packet.sh` remain required presentation gates. That script checks receipt
+`assets/validate-review-packet.sh` remain required presentation gates. That script checks receipt
 shape and digest freshness; it does not attest reviewer identity. Without host-owned dispatch and
 validation enforcement, call the challenge cooperative rather than security-backed.
 

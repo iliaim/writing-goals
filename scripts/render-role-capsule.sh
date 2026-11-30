@@ -29,8 +29,11 @@ digest=$(jq -er '
 ' "$manifest" 2>/dev/null) || fail 'manifest lacks a valid SHA-256 digest'
 if command -v shasum >/dev/null 2>&1; then actual_digest=$(shasum -a 256 "$plan" | awk '{print $1}'); else actual_digest=$(sha256sum "$plan" | awk '{print $1}'); fi
 [ "$digest" = "$actual_digest" ] || fail 'manifest digest does not bind the exact plan'
-tmp=$(mktemp "${TMPDIR:-/tmp}/writing-goals-capsule.XXXXXX") || exit 1
-trap 'rm -f "$tmp"' EXIT HUP INT TERM
-printf '{\n  "schema": "writing-goals-role-capsule/v1",\n  "plan_manifest_digest": "sha256:%s",\n  "role": "%s"\n}\n' "$digest" "$role" >"$tmp"
-mv "$tmp" "$output"
-trap - EXIT HUP INT TERM
+[ ! -d "$output" ] || fail 'output must be a file'
+tmp=$(mktemp -- "$(dirname -- "$output")/.writing-goals.XXXXXX") || fail 'cannot stage capsule'
+trap 'rm -f -- "$tmp"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+printf '{\n  "schema": "writing-goals-role-capsule/v1",\n  "plan_manifest_digest": "sha256:%s",\n  "role": "%s"\n}\n' "$digest" "$role" >"$tmp" || fail 'cannot render capsule'
+mv -f -- "$tmp" "$output" || fail 'cannot publish capsule'

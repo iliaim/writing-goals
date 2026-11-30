@@ -57,13 +57,18 @@ validate_manifest() {
   expected="sha256:$(printf '%s' "$canonical" | wg_sha256_stdin)"
   actual="$(jq -r '.revision_digest' "$file")"
   [ "$actual" = "$expected" ] || fail "revision_digest does not match canonical manifest: $file"
-  # Reject cycles with a small recursive jq graph walk.
+  # Remove ready nodes in layers. A nonempty layer with no ready nodes has a cycle.
   jq -e '
-    def reaches($root; $id; $path):
-      if ($path | index($id)) != null then true
-      else any(($root.nodes[] | select(.id == $id) | .dependencies[]?); . as $next | reaches($root; $next; ($path + [$id])))
+    def acyclic:
+      if length == 0 then true
+      else
+        (map(select(.dependencies | length == 0) | {key: .id, value: true}) | from_entries) as $ready |
+        if ($ready | length) == 0 then false
+        else map(select($ready[.id] == null) |
+          .dependencies |= map(select($ready[.] == null))) | acyclic
+        end
       end;
-    . as $root | any(.nodes[]; reaches($root; .id; [])) | not
+    .nodes | acyclic
   ' "$file" >/dev/null 2>&1 || fail "manifest dependency graph contains a cycle: $file"
 }
 

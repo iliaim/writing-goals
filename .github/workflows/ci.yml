@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -13,14 +14,10 @@ concurrency:
 
 jobs:
   contracts:
-    name: Contracts (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          # Linux only: macOS runner minutes are billed at about 10x Linux.
-          - ubuntu-latest
+    # Preserve the required check name when simplifying the Linux-only job.
+    name: Contracts (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Check out repository
@@ -29,7 +26,6 @@ jobs:
           persist-credentials: false
 
       - name: Install Ubuntu tools
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --yes jq shellcheck
@@ -38,7 +34,6 @@ jobs:
         run: bash tests/run.sh
 
       - name: Run ShellCheck
-        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           set -- install.sh assets/*.sh scripts/*.sh shared/*.sh tests/*.sh benchmarks/*.sh benchmarks/scenarios/*/evaluate.sh

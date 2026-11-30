@@ -74,7 +74,7 @@ bash tests/run.sh
 On a system with ShellCheck:
 
 ```bash
-shellcheck --exclude=SC2294 install.sh scripts/build-bundles.sh assets/*.sh shared/*.sh benchmarks/*.sh benchmarks/scenarios/*/evaluate.sh
+shellcheck --severity=error --exclude=SC2294 install.sh assets/*.sh scripts/*.sh shared/*.sh tests/*.sh benchmarks/*.sh benchmarks/scenarios/*/evaluate.sh
 ```
 
 The SC2294 exclusion is intentional because evaluating explicitly trusted `GATE_CMD` shell source

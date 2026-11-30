@@ -7,6 +7,8 @@ usage() {
 }
 
 source_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+codex_root="${CODEX_HOME:-$HOME/.codex}"
+case "$codex_root" in /*) ;; *) codex_root="$PWD/$codex_root" ;; esac
 roles='planner challenger oracle-author maker verifier reviewer publisher'
 
 source_identity() {
@@ -93,12 +95,12 @@ report_status() {
     return 1
   }
   claude_target="$HOME/.claude/skills/writing-goals"
-  codex_target="${CODEX_HOME:-$HOME/.codex}/skills/writing-goals"
+  codex_target="${codex_root}/skills/writing-goals"
   printf 'Source: version %s revision %s\n' "$source_version" "$source_revision"
   report_target Claude "$claude_target"
   report_agent_targets Claude "$HOME/.claude/agents" md "$source_root/claude/agents"
   report_target Codex "$codex_target"
-  report_agent_targets Codex "${CODEX_HOME:-$HOME/.codex}/agents" toml "$source_root/codex/agents"
+  report_agent_targets Codex "${codex_root}/agents" toml "$source_root/codex/agents"
 }
 
 check_updates() {
@@ -107,8 +109,8 @@ check_updates() {
     printf '%s\n' 'ERROR: update check requires a checked-out branch with an upstream.' >&2
     return 1
   }
-  upstream_remote="$(git -C "$source_root" config --get "branch.$current_branch.remote")"
-  upstream_ref="$(git -C "$source_root" config --get "branch.$current_branch.merge")"
+  upstream_remote="$(git -C "$source_root" config --get "branch.$current_branch.remote" || true)"
+  upstream_ref="$(git -C "$source_root" config --get "branch.$current_branch.merge" || true)"
   case "$upstream_ref" in refs/heads/*) ;; *) printf '%s\n' 'ERROR: update check requires a branch upstream.' >&2; return 1 ;;
   esac
   [ -n "$upstream_remote" ] || { printf '%s\n' 'ERROR: update check requires a branch upstream.' >&2; return 1; }
@@ -192,12 +194,10 @@ bash scripts/build-bundles.sh "$bundle"
 
 claude_target="$HOME/.claude/skills/writing-goals"
 claude_agents_dir="$HOME/.claude/agents"
-codex_root="${CODEX_HOME:-$HOME/.codex}"
 codex_target="$codex_root/skills/writing-goals"
 backup_sources=()
 backup_destinations=()
 published=()
-completed=false
 
 backup_target() {
   local target="$1" name="$2"
@@ -210,18 +210,30 @@ backup_target() {
 }
 
 restore_previous() {
-  local status="$1" index
-  [ "$completed" = true ] && exit "$status"
-  for target in "${published[@]}"; do
-    [ ! -e "$target" ] && [ ! -L "$target" ] || rm -rf -- "$target"
+  local status=$? index failed=0 target backup
+  trap - EXIT
+  trap '' HUP INT TERM
+  for ((index = 0; index < ${#published[@]}; index++)); do
+    rm -rf -- "${published[$index]}" || failed=1
   done
   for ((index = ${#backup_sources[@]} - 1; index >= 0; index--)); do
-    mkdir -p "$(dirname -- "${backup_destinations[$index]}")"
-    mv "${backup_sources[$index]}" "${backup_destinations[$index]}"
+    backup="${backup_sources[$index]}"
+    target="${backup_destinations[$index]}"
+    if [ -e "$target" ] || [ -L "$target" ] ||
+       ! mkdir -p "$(dirname -- "$target")" || ! mv "$backup" "$target"; then
+      printf 'ERROR: restore %s to %s\n' "$backup" "$target" >&2
+      failed=1
+    fi
   done
+  if [ "$failed" -ne 0 ]; then
+    printf 'ERROR: refresh rollback was incomplete. Recovery files are in %s\n' "$backup_root" >&2
+  fi
   exit "$status"
 }
-trap 'status=$?; restore_previous "$status"' EXIT HUP INT TERM
+trap restore_previous EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 case "$selection" in
   claude)
@@ -259,8 +271,7 @@ case "$selection" in
     ;;
 esac
 
-bash "$bundle/install.sh" "$selection"
-completed=true
+CODEX_HOME="$codex_root" bash "$bundle/install.sh" "$selection"
 trap - EXIT HUP INT TERM
 
 printf 'Refresh complete. Bundle: %s\nBackup: %s\nRestart Codex and Claude Code to reload installed definitions.\n' "$bundle" "$backup_root"
